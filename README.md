@@ -17,8 +17,8 @@ Recolhe de 30 em 30 minutos o estado de todas as tomadas públicas de carregamen
 ## Definições
 
 - Avariada: fora de serviço (`outOfOrder`) ou inoperacional (`inoperative`).
-- Sem informação (`unknown`): fica fora das percentagens.
-- Fiabilidade a 30 dias: parte das verificações em que a tomada estava avariada.
+- Totais (país, concelho, operador, tipo de tomada): avariadas sobre o total de tomadas, como no painel oficial. Cada código de tomada (`t`) conta uma só vez.
+- Fiabilidade de um posto a 30 dias: parte das verificações em que as tomadas estavam avariadas, sem contar as verificações com estado desconhecido (`unknown`).
 - Posto parado: todas as tomadas avariadas.
 
 ## Manutenção

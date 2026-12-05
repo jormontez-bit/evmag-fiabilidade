@@ -83,12 +83,14 @@ const leituraRepetida = estado.ultimaGeracao === geradoEm;
 if (!estado.primeiraLeitura) estado.primeiraLeitura = geradoEm;
 
 // ---------- 3. normalizar linhas ----------
-const vistos = new Map();
+// O painel oficial conta cada código de tomada uma só vez; fazemos o mesmo.
+const vistos = new Set();
 const tomadas = [];
+let repetidas = 0;
 for (const r of fonte.rows) {
-  let chave = r.p + '|' + r.t;
-  const n = (vistos.get(chave) || 0) + 1; vistos.set(chave, n);
-  if (n > 1) chave += '#' + n;
+  if (vistos.has(r.t)) { repetidas++; continue; }
+  vistos.add(r.t);
+  const chave = r.p + '|' + r.t;
   tomadas.push({
     chave, p: r.p, t: r.t,
     cod: CODIGO[r.s] || 'U',
@@ -105,7 +107,7 @@ for (const r of fonte.rows) {
 
 // concelho estimado para tomadas sem concelho mas com coordenadas em Portugal
 const comConcelho = tomadas.filter((x) => x.m && x.coordOK);
-const qualidade = { semConcelho: 0, concelhoEstimado: 0, semLocalizacaoValida: 0, coordenadasForaDePortugal: 0 };
+const qualidade = { linhasRepetidasIgnoradas: repetidas, semConcelho: 0, concelhoEstimado: 0, semLocalizacaoValida: 0, coordenadasForaDePortugal: 0 };
 for (const x of tomadas) {
   if (!x.coordOK) qualidade.coordenadasForaDePortugal++;
   if (x.m) continue;
@@ -185,8 +187,9 @@ function somar(g, x) {
 function fecharAgg(g) {
   return {
     tomadas: g.t, avariadas: g.a, semInfo: g.u,
-    pctAgora: pct(g.a, g.t - g.u),
-    pct30: pct(g.ja, g.jl - g.ju),
+    // agregados: sobre o total de tomadas, como o painel oficial e o artigo de novembro de 2026
+    pctAgora: pct(g.a, g.t),
+    pct30: pct(g.ja, g.jl),
     semInfo30: pct(g.ju, g.jl),
   };
 }

@@ -87,7 +87,7 @@
 <details class="evf-metodo">
   <summary>Como lemos os dados</summary>
   <p>A ferramenta lê de 30 em 30 minutos o Ponto de Acesso Nacional, a lista de todos os postos públicos de carregamento comunicados pelos operadores, publicada pela MOBI.E no portal Mobi.Data (data.mobie.pt).</p>
-  <p><b>Avariada</b> é uma tomada que o operador dá como fora de serviço ou inoperacional. As tomadas <b>sem informação</b> (o operador não comunica o estado) ficam fora das percentagens. A percentagem de 30 dias é a parte das verificações em que a tomada estava avariada.</p>
+  <p><b>Avariada</b> é uma tomada que o operador dá como fora de serviço ou inoperacional. Nos totais (país, concelho, operador, tipo de tomada), a percentagem é calculada sobre todas as tomadas, como no painel oficial; cada código de tomada conta uma só vez. Em cada posto, a percentagem de 30 dias é a parte das verificações em que as tomadas estavam avariadas, sem contar as verificações em que o operador não comunicou o estado.</p>
   <p>O estado é o que cada operador comunica e pode ter atraso. Um posto pode funcionar mesmo aparecendo avariado, e o contrário também acontece. Algumas tomadas não têm concelho na fonte; quando têm coordenadas em Portugal, atribuímos o concelho mais próximo e assinalamos que é estimado.</p>
   <p id="evf-hist"></p>
 </details>
@@ -97,7 +97,7 @@
 <script>
 (function () {
   'use strict';
-  var DADOS = 'https://UTILIZADOR.github.io/evmag-fiabilidade/';
+  var DADOS = 'https://jormontez-bit.github.io/evmag-fiabilidade/';
   var root = document.getElementById('evf');
   if (!root || root.dataset.iniciado) return;
   root.dataset.iniciado = '1';
@@ -182,7 +182,7 @@
     var nac = R.nacional.pct30 != null ? R.nacional.pct30 : R.nacional.pctAgora;
     var loc = d.total.pct30 != null ? d.total.pct30 : d.total.pctAgora;
     var janela = d.total.pct30 != null ? 'nos últimos ' + Math.min(30, R.historico.diasNaJanela) + ' dias' : 'agora';
-    if (loc == null) return 'Nenhum operador comunica o estado das tomadas deste concelho.';
+    if (loc == null || d.total.semInfo === d.total.tomadas) return 'Nenhum operador comunica o estado das tomadas deste concelho.';
     if (d.total.tomadas < 10) return 'Concelho com poucas tomadas: ' + p(loc) + ' avariadas ' + janela + '. Com tão poucas, uma só avaria pesa muito.';
     var dif = loc - nac;
     var comp = Math.abs(dif) < 1 ? 'em linha com a média nacional' : (dif > 0 ? 'acima da média nacional' : 'abaixo da média nacional');
@@ -274,7 +274,7 @@
       o.n++; if (x.parado) o.pp++;
       x.tom.forEach(function (t) { o.t++; if (t[3] === 'A' || t[3] === 'I') o.a++; if (t[3] === 'U') o.u++; });
     });
-    var l = Object.keys(ops).map(function (k) { var o = ops[k]; o.nome = k; o.pa = o.t - o.u > 0 ? Math.round(o.a / (o.t - o.u) * 1000) / 10 : null; return o; })
+    var l = Object.keys(ops).map(function (k) { var o = ops[k]; o.nome = k; o.pa = o.t - o.u > 0 ? Math.round(o.a / o.t * 1000) / 10 : null; return o; })
       .sort(function (a, b) { return b.t - a.t; });
     $('evf-ops').innerHTML = '<table class="evf-tabela"><thead><tr><th>Operador</th><th class="n">Postos</th><th class="n">Tomadas</th><th class="n">Avariadas agora</th></tr></thead><tbody>' +
       l.map(function (o) { return '<tr><td>' + esc(o.nome) + '</td><td class="n">' + n(o.n) + (o.pp ? ' (' + n(o.pp) + ' parado' + (o.pp > 1 ? 's' : '') + ')' : '') + '</td><td class="n">' + n(o.t) + '</td><td class="n">' + (o.pa == null ? 'sem informação' : p(o.pa)) + '</td></tr>'; }).join('') +
