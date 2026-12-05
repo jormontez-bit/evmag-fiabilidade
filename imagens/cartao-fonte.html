@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: 'Mont'; font-weight: 800; src: url('package/files/montserrat-latin-800-normal.woff2') format('woff2'); }
+html, body { margin: 0; padding: 0; background: #fff; }
+svg { display: block; }
+</style>
+</head>
+<body>
+<svg id="c" xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+  <defs>
+    <clipPath id="ecra"><rect x="0" y="0" width="330" height="230" rx="18"/></clipPath>
+  </defs>
+  <!-- fundo azul-claro com faixas verticais suaves, como as outras ferramentas -->
+  <rect width="1200" height="800" fill="#D9E8F8"/>
+  <rect x="170" width="860" height="800" fill="#DFECF9"/>
+  <rect x="290" width="620" height="800" fill="#E4EFFA"/>
+  <!-- círculo branco -->
+  <circle cx="600" cy="400" r="360" fill="#FFFFFF"/>
+
+  <g id="ilustracao" stroke="#24508F" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <!-- ecrã de monitorização -->
+    <g transform="translate(560,175)">
+      <rect x="0" y="0" width="330" height="230" rx="18" fill="#FFFFFF"/>
+      <line x1="0" y1="46" x2="330" y2="46"/>
+      <circle cx="28" cy="23" r="4" fill="#24508F" stroke="none"/>
+      <circle cx="48" cy="23" r="4" fill="#24508F" stroke="none"/>
+      <circle cx="68" cy="23" r="4" fill="#24508F" stroke="none"/>
+      <!-- linhas de estado dos postos -->
+      <g stroke-width="0">
+        <circle cx="44" cy="82" r="12" fill="#3BAA5C"/>
+        <rect x="70" y="74" width="190" height="16" rx="8" fill="#DCE8F6"/>
+        <circle cx="44" cy="122" r="12" fill="#3BAA5C"/>
+        <rect x="70" y="114" width="150" height="16" rx="8" fill="#DCE8F6"/>
+        <circle cx="44" cy="162" r="12" fill="#F2C230"/>
+        <rect x="70" y="154" width="170" height="16" rx="8" fill="#DCE8F6"/>
+        <circle cx="44" cy="202" r="12" fill="#E2574C"/>
+        <rect x="70" y="194" width="120" height="16" rx="8" fill="#DCE8F6"/>
+      </g>
+      <!-- pé do ecrã -->
+      <line x1="165" y1="230" x2="165" y2="262"/>
+      <line x1="110" y1="264" x2="220" y2="264"/>
+    </g>
+
+    <!-- posto de carregamento -->
+    <g transform="translate(330,190)">
+      <!-- cabo -->
+      <path d="M160 120 C 230 120, 240 200, 200 250 C 170 290, 175 330, 215 345" fill="none"/>
+      <rect x="196" y="338" width="44" height="30" rx="8" fill="#FFFFFF"/>
+      <line x1="208" y1="368" x2="208" y2="382"/>
+      <line x1="228" y1="368" x2="228" y2="382"/>
+      <!-- corpo -->
+      <rect x="10" y="0" width="150" height="330" rx="26" fill="#FFFFFF"/>
+      <rect x="34" y="28" width="102" height="82" rx="12" fill="#E4EFFA"/>
+      <path d="M92 44 L70 75 L88 75 L78 98 L104 64 L86 64 Z" fill="#F2C230" stroke-width="6"/>
+      <circle cx="85" cy="160" r="22" fill="#FFFFFF"/>
+      <circle cx="85" cy="160" r="7" fill="#24508F" stroke="none"/>
+      <line x1="45" y1="230" x2="125" y2="230" stroke="#3BAA5C"/>
+      <line x1="45" y1="262" x2="105" y2="262" stroke="#9DB7D9"/>
+      <!-- base -->
+      <line x1="-10" y1="340" x2="180" y2="340"/>
+    </g>
+
+    <!-- selo de verificação, a sobrepor o canto do ecrã -->
+    <g transform="translate(862,392)">
+      <circle cx="0" cy="0" r="46" fill="#FFFFFF"/>
+      <path d="M-20 1 L-6 16 L22 -14" fill="none" stroke="#3BAA5C" stroke-width="11"/>
+    </g>
+  </g>
+
+  <!-- texto (só na versão para a lista de ferramentas) -->
+  <g id="texto" font-family="Mont, sans-serif" font-weight="800" fill="#1F3E73" text-anchor="middle">
+    <text x="600" y="642" font-size="44" letter-spacing="0.5">MONITOR DOS POSTOS</text>
+    <text x="600" y="694" font-size="44" letter-spacing="0.5">DE CARREGAMENTO</text>
+  </g>
+</svg>
+</body>
+</html>
