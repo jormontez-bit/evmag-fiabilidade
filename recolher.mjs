@@ -208,10 +208,16 @@ estado.postos = novoEstadoPostos;
 const dirDias = path.join(DIR_ESTADO, 'dias');
 const fIds = (m) => path.join(dirDias, 'ids-' + m + '.json');
 const dic = lerJSON(fIds(mes), { t: [], p: [] });
+dic.pm = dic.pm || {}; // metadados dos postos no mês: [operador, concelho, região, kW máx., escalão, concelho estimado]
 const idxT = new Map(dic.t.map((k, i) => [k, i]));
 const idxP = new Map(dic.p.map((k, i) => [k, i]));
 for (const x of tomadas) if (!idxT.has(x.chave)) { idxT.set(x.chave, dic.t.length); dic.t.push(x.chave); }
 for (const p of postos.values()) if (!idxP.has(p.id)) { idxP.set(p.id, dic.p.length); dic.p.push(p.id); }
+for (const p of postos.values()) {
+  const esc = p.tom.map((x) => x.esc).filter(Boolean).sort((a, b) => ORDEM_ESCALAO[b] - ORDEM_ESCALAO[a])[0] || null;
+  const kw = Math.max(0, ...p.tom.map((x) => x.kw || 0)) || null;
+  dic.pm[p.id] = [p.o, p.coordOK ? p.m : null, p.z, kw, esc, p.est ? 1 : 0];
+}
 
 const fDia = path.join(dirDias, hoje + '.json');
 const dia = lerJSON(fDia, { dia: hoje, leituras: 0, minutos: 0, t: [], p: [] });
@@ -347,6 +353,81 @@ function resumoPosto(p) {
   };
 }
 
+// ---------- 7b. barómetro mensal ----------
+// Agrega todos os dias de um mês. Meses fechados ficam em estado/meses/AAAA-MM.json para sempre.
+const RANK_MIN_TOMADAS = 150, RANK_MIN_COBERTURA = 90;
+function agregarMes(m, provisorio) {
+  const fic = fs.readdirSync(dirDias).filter((f) => f.startsWith(m + '-') && /^\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort();
+  if (!fic.length) return null;
+  const di = lerJSON(fIds(m), null); if (!di) return null;
+  const pm = di.pm || {};
+  const novoG = () => ({ l: 0, a: 0, u: 0, k: new Set() });
+  const nacG = novoG(), t2 = novoG(), c2 = novoG();
+  const ops = new Map(), conc = new Map(), pst = new Map();
+  let leituras = 0;
+  const g = (map, k, extra) => { if (!map.has(k)) map.set(k, Object.assign(novoG(), extra || {})); return map.get(k); };
+  const soma = (G, v, key) => { G.l += v[0]; G.a += v[1]; G.u += v[2]; G.k.add(key); };
+  for (const f of fic) {
+    const dd = lerJSON(path.join(dirDias, f), null); if (!dd) continue;
+    leituras += dd.leituras;
+    dd.t.forEach((v, i) => {
+      if (!v) return; const key = di.t[i]; if (!key) return;
+      const [p, , c] = key.split('|');
+      const meta = pm[p] || [];
+      soma(nacG, v, key);
+      const tipo = TOMADA[(c || '').replace(/#\d+$/, '')];
+      if (tipo === 'Tipo 2') soma(t2, v, key);
+      if (tipo === 'CCS2') soma(c2, v, key);
+      const o = g(ops, meta[0] || 'Desconhecido', { postos: new Set(), ep: 0, minX: 0 }); soma(o, v, key); o.postos.add(p);
+      if (meta[1]) { const cc = g(conc, meta[1], { z: meta[2] }); soma(cc, v, key); }
+    });
+    dd.p.forEach((v, i) => {
+      if (!v) return; const id = di.p[i]; if (!id) return;
+      const a = pst.get(id) || [0, 0, 0, 0, 0, 0, 0];
+      for (let n = 0; n < 7; n++) a[n] += v[n];
+      pst.set(id, a);
+      const o = ops.get((pm[id] || [])[0] || 'Desconhecido'); if (o) { o.ep += v[4]; o.minX += v[6]; }
+    });
+  }
+  const pctG = (G) => pct(G.a, G.l), cobG = (G) => pct(G.l - G.u, G.l);
+  const resumoG = (G) => ({ tomadas: G.k.size, pct: pctG(G), cobertura: cobG(G) });
+  let minX = 0, ep = 0, parados7 = 0;
+  for (const v of pst.values()) { minX += v[6]; ep += v[4]; if (v[6] >= 7 * 24 * 60) parados7++; }
+  const operadores = [...ops].map(([n, o]) => {
+    const r = { n, tomadas: o.k.size, postos: o.postos.size, pct: pctG(o), cobertura: cobG(o), horasParado: Math.round(o.minX / 60), episodios: o.ep };
+    r.elegivel = r.tomadas >= RANK_MIN_TOMADAS && r.cobertura != null && r.cobertura >= RANK_MIN_COBERTURA;
+    return r;
+  }).sort((a, b) => b.tomadas - a.tomadas);
+  const concelhos = [...conc].map(([n, c]) => ({ n, s: slug(n), z: c.z || null, tomadas: c.k.size, pct: pctG(c), cobertura: cobG(c) })).sort((a, b) => a.n.localeCompare(b.n, 'pt'));
+  const maisParados = [...pst].filter(([, v]) => v[6] > 0).sort((a, b) => b[1][6] - a[1][6]).slice(0, 20).map(([id, v]) => {
+    const meta = pm[id] || []; const conhecidas = v[0] - v[3];
+    return { id, o: meta[0] || null, m: meta[1] || null, s: meta[1] ? slug(meta[1]) : null, kw: meta[3] || null, esc: meta[4] || null, horas: Math.round(v[6] / 6) / 10, utilizavel: conhecidas > 0 ? pct(conhecidas - v[2], conhecidas) : null, episodios: v[4] };
+  });
+  const maisEpisodios = [...pst].filter(([, v]) => v[4] > 0).sort((a, b) => b[1][4] - a[1][4]).slice(0, 20).map(([id, v]) => {
+    const meta = pm[id] || [];
+    return { id, o: meta[0] || null, m: meta[1] || null, s: meta[1] ? slug(meta[1]) : null, kw: meta[3] || null, esc: meta[4] || null, episodios: v[4], horasParcial: Math.round(v[5] / 6) / 10, horasParado: Math.round(v[6] / 6) / 10 };
+  });
+  const [ano, mm] = m.split('-').map(Number);
+  const diasNoMes = new Date(Date.UTC(ano, mm, 0)).getUTCDate();
+  return {
+    mes: m, provisorio: !!provisorio, geradoEm,
+    periodo: { inicio: fic[0].slice(0, 10), fim: fic[fic.length - 1].slice(0, 10), dias: fic.length, diasNoMes, leituras, leiturasPrevistas: fic.length * 48 },
+    criterios: { rankingMinTomadas: RANK_MIN_TOMADAS, rankingMinCobertura: RANK_MIN_COBERTURA },
+    nacional: { ...resumoG(nacG), postos: pst.size, horasParadoPorPosto: pst.size ? Math.round(minX / 60 / pst.size * 10) / 10 : null, postosParados7Dias: parados7, episodios: ep },
+    tipo2: resumoG(t2), ccs2: resumoG(c2),
+    operadores, concelhos, maisParados, maisEpisodios,
+  };
+}
+const dirMeses = path.join(DIR_ESTADO, 'meses');
+fs.mkdirSync(dirMeses, { recursive: true });
+const mesesComDados = [...new Set(fs.readdirSync(dirDias).filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f)).map((f) => f.slice(0, 7)))].sort();
+for (const m of mesesComDados) {
+  if (m >= mes || fs.existsSync(path.join(dirMeses, m + '.json'))) continue;
+  const a = agregarMes(m, false);
+  if (a) escrever(path.join(dirMeses, m + '.json'), a); // fechado: nunca mais é recalculado
+}
+const mesAtual = agregarMes(mes, true);
+
 // ---------- 8. publicar ----------
 fs.rmSync(DIR_SAIDA, { recursive: true, force: true });
 fs.mkdirSync(path.join(DIR_SAIDA, 'concelho'), { recursive: true });
@@ -418,6 +499,21 @@ const resumo = {
 };
 escrever(path.join(DIR_SAIDA, 'resumo.json'), resumo);
 
+// barómetro: meses fechados + mês em curso (provisório) + índice
+const indice = [];
+for (const f of fs.readdirSync(dirMeses).filter((f) => /^\d{4}-\d{2}\.json$/.test(f)).sort()) {
+  const a = lerJSON(path.join(dirMeses, f), null); if (!a) continue;
+  escrever(path.join(DIR_SAIDA, 'barometro', f), a);
+  indice.push(linhaIndice(a));
+}
+if (mesAtual) { escrever(path.join(DIR_SAIDA, 'barometro', 'atual.json'), mesAtual); indice.push(linhaIndice(mesAtual)); }
+function linhaIndice(a) {
+  return { mes: a.mes, provisorio: a.provisorio, dias: a.periodo.dias, diasNoMes: a.periodo.diasNoMes, inicio: a.periodo.inicio, fim: a.periodo.fim,
+    pct: a.nacional.pct, cobertura: a.nacional.cobertura, tipo2: a.tipo2.pct, ccs2: a.ccs2.pct, horasParadoPorPosto: a.nacional.horasParadoPorPosto, postosParados7Dias: a.nacional.postosParados7Dias,
+    operadores: Object.fromEntries(a.operadores.filter((o) => o.elegivel).map((o) => [o.n, o.pct])) };
+}
+escrever(path.join(DIR_SAIDA, 'barometro', 'indice.json'), { atualizado: geradoEm, meses: indice });
+
 const limiteSerie = new Date(new Date(geradoEm).getTime() - SERIE_PUBLICA_DIAS * 864e5).toISOString();
 escrever(path.join(DIR_SAIDA, 'serie.json'), {
   campos: ['geradoEm', 'tomadas', 'disponiveis', 'aCarregar', 'avariadas', 'semInfo', 'bloqueadas'],
@@ -426,6 +522,8 @@ escrever(path.join(DIR_SAIDA, 'serie.json'), {
 // código da ferramenta, servido junto com os dados (o WordPress altera JavaScript colado nas páginas)
 const fJs = new URL('./ferramenta.js', import.meta.url);
 if (fs.existsSync(fJs)) fs.copyFileSync(fJs, path.join(DIR_SAIDA, 'ferramenta.js'));
+const fJsB = new URL('./barometro.js', import.meta.url);
+if (fs.existsSync(fJsB)) fs.copyFileSync(fJsB, path.join(DIR_SAIDA, 'barometro.js'));
 fs.writeFileSync(path.join(DIR_SAIDA, 'index.html'),
   '<!doctype html><meta charset="utf-8"><title>EVMag · dados de fiabilidade</title><p>Dados para a ferramenta de fiabilidade do <a href="https://evmag.pt">EVMag</a>. Atualizado: ' + geradoEm + '</p>');
 
