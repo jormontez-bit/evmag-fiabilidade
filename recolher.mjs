@@ -353,8 +353,8 @@ function resumoPosto(p) {
   };
 }
 
-// ---------- 7b. barómetro mensal ----------
-// Agrega todos os dias de um mês. Meses fechados ficam em estado/meses/AAAA-MM.json para sempre.
+// ---------- 7b. fecho mensal ----------
+// Agrega todos os dias de um mês. Meses fechados ficam em estado/meses/AAAA-MM.json para sempre (para artigos pontuais; não há página).
 const RANK_MIN_TOMADAS = 150, RANK_MIN_COBERTURA = 90;
 function agregarMes(m, provisorio) {
   const fic = fs.readdirSync(dirDias).filter((f) => f.startsWith(m + '-') && /^\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort();
@@ -426,7 +426,6 @@ for (const m of mesesComDados) {
   const a = agregarMes(m, false);
   if (a) escrever(path.join(dirMeses, m + '.json'), a); // fechado: nunca mais é recalculado
 }
-const mesAtual = agregarMes(mes, true);
 
 // ---------- 8. publicar ----------
 fs.rmSync(DIR_SAIDA, { recursive: true, force: true });
@@ -499,20 +498,7 @@ const resumo = {
 };
 escrever(path.join(DIR_SAIDA, 'resumo.json'), resumo);
 
-// barómetro: meses fechados + mês em curso (provisório) + índice
-const indice = [];
-for (const f of fs.readdirSync(dirMeses).filter((f) => /^\d{4}-\d{2}\.json$/.test(f)).sort()) {
-  const a = lerJSON(path.join(dirMeses, f), null); if (!a) continue;
-  escrever(path.join(DIR_SAIDA, 'barometro', f), a);
-  indice.push(linhaIndice(a));
-}
-if (mesAtual) { escrever(path.join(DIR_SAIDA, 'barometro', 'atual.json'), mesAtual); indice.push(linhaIndice(mesAtual)); }
-function linhaIndice(a) {
-  return { mes: a.mes, provisorio: a.provisorio, dias: a.periodo.dias, diasNoMes: a.periodo.diasNoMes, inicio: a.periodo.inicio, fim: a.periodo.fim,
-    pct: a.nacional.pct, cobertura: a.nacional.cobertura, tipo2: a.tipo2.pct, ccs2: a.ccs2.pct, horasParadoPorPosto: a.nacional.horasParadoPorPosto, postosParados7Dias: a.nacional.postosParados7Dias,
-    operadores: Object.fromEntries(a.operadores.filter((o) => o.elegivel).map((o) => [o.n, o.pct])) };
-}
-escrever(path.join(DIR_SAIDA, 'barometro', 'indice.json'), { atualizado: geradoEm, meses: indice });
+// Barómetro abandonado a 5/12/2026: os meses fechados ficam só no ramo dados (meses/AAAA-MM.json), sem publicação.
 
 const limiteSerie = new Date(new Date(geradoEm).getTime() - SERIE_PUBLICA_DIAS * 864e5).toISOString();
 escrever(path.join(DIR_SAIDA, 'serie.json'), {
@@ -522,8 +508,6 @@ escrever(path.join(DIR_SAIDA, 'serie.json'), {
 // código da ferramenta, servido junto com os dados (o WordPress altera JavaScript colado nas páginas)
 const fJs = new URL('./ferramenta.js', import.meta.url);
 if (fs.existsSync(fJs)) fs.copyFileSync(fJs, path.join(DIR_SAIDA, 'ferramenta.js'));
-const fJsB = new URL('./barometro.js', import.meta.url);
-if (fs.existsSync(fJsB)) fs.copyFileSync(fJsB, path.join(DIR_SAIDA, 'barometro.js'));
 fs.writeFileSync(path.join(DIR_SAIDA, 'index.html'),
   '<!doctype html><meta charset="utf-8"><title>EVMag · dados de fiabilidade</title><p>Dados para a ferramenta de fiabilidade do <a href="https://evmag.pt">EVMag</a>. Atualizado: ' + geradoEm + '</p>');
 

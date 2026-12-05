@@ -27,6 +27,10 @@ Recolhe de 30 em 30 minutos o estado de todas as tomadas públicas de carregamen
 - Contadores diários por tomada: `[leituras, avariada, sem informação, episódios]`. Por posto: `[leituras, com avaria, todo avariado, sem informação, episódios, minutos com avaria parcial, minutos parado]`.
 - `.github/workflows/arquivo.yml`: depois de cada recolha, fecha os meses anteriores num `evmag-fiabilidade-AAAA-MM.tar.gz` anexado à Release `arquivo-AAAA-MM` e retira os originais desse mês do ramo `dados`. As Releases não contam para o tamanho do repositório.
 
+## Fecho mensal
+
+- No primeiro dia de cada mês, o mês anterior é agregado em `meses/AAAA-MM.json` no ramo `dados` (operadores, concelhos, Tipo 2, CCS2, postos parados mais tempo) e nunca mais é recalculado. Não é publicado; serve para artigos pontuais.
+
 ## Manutenção
 
 - Correr à mão: separador Actions, "Recolha Mobi.Data", "Run workflow".
