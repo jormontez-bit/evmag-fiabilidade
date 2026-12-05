@@ -38,6 +38,57 @@
   function origem() { var m = location.search.match(/[?&]de=([^&]+)/); return m ? decodeURIComponent(m[1]) : (document.referrer.indexOf(location.host) > -1 ? 'interno' : (document.referrer ? 'externo' : 'direto')); }
   function evento(acao, concelho) { try { if (window.gtag) window.gtag('event', 'ferramenta_evmag', { ferramenta: 'fiabilidade', acao: acao, modelo_a: concelho || '', origem: origem() }); } catch (e) {} }
 
+  // ---------- tabelas ----------
+  function tabela(cols, linhas, nota) {
+    return '<div class="evf-tb"><div class="evf-scroll"><table class="evf-tabela evf-t2"><thead><tr>' +
+      cols.map(function (c) { return typeof c === 'string' ? '<th' + (c === '#' ? ' class="evf-rank"' : '') + '>' + esc(c) + '</th>' : '<th class="' + c.c + '">' + esc(c.t) + '</th>'; }).join('') +
+      '</tr></thead><tbody>' + linhas + '</tbody></table></div></div>' + (nota ? '<div class="evf-sub evf-nota">' + esc(nota) + '</div>' : '');
+  }
+  function nome(principal, sub, html) { return '<div class="evf-nm">' + (html ? principal : esc(principal)) + '</div>' + (sub ? '<div class="evf-nm-s">' + sub + '</div>' : ''); }
+  function nivel(v, ref) { if (v == null || ref == null) return ''; if (v <= ref * 0.85) return 'b'; if (v < ref * 1.3) return 'm'; return 'a'; }
+  function barra(v, max, ref) {
+    if (v == null) return '<span class="evf-sub">sem dados</span>';
+    var w = Math.max(3, Math.min(100, v / max * 100));
+    var refPos = ref != null ? Math.min(100, ref / max * 100) : null;
+    return '<div class="evf-bc"><b>' + p(v) + '</b><span class="evf-bt">' + (refPos != null ? '<i class="evf-ref" style="left:' + refPos + '%"></i>' : '') + '<span class="evf-bf ' + nivel(v, ref) + '" style="width:' + w + '%"></span></span></div>';
+  }
+  function cobPill(c) {
+    if (c == null) return '';
+    var cl = c >= 95 ? 'ok' : c >= 90 ? 'cin' : 'par';
+    return '<span class="evf-pill ' + cl + '"' + (c < 90 ? ' title="O operador não comunica o estado de parte das tomadas"' : '') + '>' + Math.round(c) + '%' + (c < 90 ? ' ⚠' : '') + '</span>';
+  }
+  (function estilos() {
+    if (document.getElementById('evf-css-t2')) return;
+    var st = document.createElement('style'); st.id = 'evf-css-t2';
+    st.textContent = [
+      '#evf .evf-tb{border:1px solid var(--bd);border-radius:14px;background:#fff;overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.04)}',
+      '#evf .evf-t2{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}',
+      '#evf .evf-t2 th{background:#F8FAFC;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);padding:10px 12px;border-bottom:1px solid var(--bd);white-space:nowrap}',
+      '#evf .evf-t2 td{padding:11px 12px;border-bottom:1px solid #EEF2F6;vertical-align:middle}',
+      '#evf .evf-t2 tbody tr:last-child td{border-bottom:0}',
+      '#evf .evf-t2 tbody tr:hover td{background:#F8FAFC}',
+      '#evf .evf-t2 .evf-rank{width:34px;text-align:center;color:#94A3B8;font-weight:700;font-variant-numeric:tabular-nums;padding-right:0}',
+      '#evf .evf-nm{font-weight:700;line-height:1.3}',
+      '#evf .evf-nm a.evf-c{font-weight:700}',
+      '#evf .evf-nm-s{font-size:12.5px;color:var(--mut);margin-top:2px;line-height:1.35}',
+      '#evf .evf-nm-s a.evf-c{font-weight:600;color:#334155}',
+      '#evf .evf-mau-t{color:var(--mau);font-weight:600}',
+      '#evf .evf-bc{display:flex;align-items:center;justify-content:flex-end;gap:10px}',
+      '#evf .evf-bc b{font-variant-numeric:tabular-nums;min-width:44px;text-align:right}',
+      '#evf .evf-bt{position:relative;display:block;width:88px;height:8px;border-radius:4px;background:#EEF2F6;flex:0 0 auto}',
+      '#evf .evf-bf{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:#94A3B8}',
+      '#evf .evf-bf.b{background:var(--ok)}#evf .evf-bf.m{background:#F59E0B}#evf .evf-bf.a{background:var(--mau)}',
+      '#evf .evf-ref{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:#0F172A;opacity:.35;z-index:1;border-radius:1px}',
+      '#evf .evf-h-sub{margin:-4px 0 10px}',
+      '#evf .evf-nota{margin:8px 2px 0}',
+      '#evf .evf-chips{display:flex;flex-wrap:wrap;gap:6px}',
+      '#evf .evf-chip{display:inline-flex;gap:6px;align-items:center;padding:5px 10px;border-radius:999px;background:var(--maubg);color:var(--mau);font-weight:600;font-size:13.5px;cursor:pointer;text-decoration:none}',
+      '#evf .evf-chip span{font-weight:500;opacity:.75;font-size:12px}',
+      '@media (max-width:560px){#evf .evf-opc{display:none}#evf .evf-bt{width:40px}#evf .evf-bc{gap:6px}#evf .evf-bc b{min-width:0}#evf .evf-t2 td,#evf .evf-t2 th{padding-left:7px;padding-right:7px}#evf .evf-t2 th,#evf .evf-tabela.evf-t2 th.n{white-space:normal;font-size:10.5px;line-height:1.25;vertical-align:bottom}#evf .evf-t2{font-size:13.5px}}'
+    ].join('\n');
+    document.head.appendChild(st);
+  })();
+
   var R = null, atual = null, mapa = null, camada = null, marcadores = {};
 
   // ---------- classificação de um posto ----------
@@ -204,9 +255,16 @@
     });
     var l = Object.keys(ops).map(function (k) { var o = ops[k]; o.nome = k; o.pa = o.t - o.u > 0 ? Math.round(o.a / o.t * 1000) / 10 : null; o.cob = o.t ? Math.round((o.t - o.u) / o.t * 1000) / 10 : null; return o; })
       .sort(function (a, b) { return b.t - a.t; });
-    $('evf-ops').innerHTML = '<table class="evf-tabela"><thead><tr><th>Operador</th><th class="n">Postos</th><th class="n">Tomadas</th><th class="n">Avariadas agora</th><th class="n">Estado comunicado</th></tr></thead><tbody>' +
-      l.map(function (o) { return '<tr><td>' + esc(o.nome) + '</td><td class="n">' + n(o.n) + (o.pp ? ' (' + n(o.pp) + ' parado' + (o.pp > 1 ? 's' : '') + ')' : '') + '</td><td class="n">' + n(o.t) + '</td><td class="n">' + (o.pa == null ? 'sem informação' : p(o.pa)) + '</td><td class="n">' + p(o.cob) + '</td></tr>'; }).join('') +
-      '</tbody></table>';
+    var refN = R.nacional.pctAgora;
+    var maxPa = Math.max.apply(null, l.map(function (o) { return o.pa || 0; }).concat([refN || 0, 1]));
+    $('evf-ops').innerHTML = tabela(
+      ['Operador', { t: 'Avariadas agora', c: 'n' }, { t: 'Estado comunicado', c: 'n' }],
+      l.map(function (o) {
+        return '<tr><td>' + nome(o.nome, n(o.n) + (o.n === 1 ? ' posto' : ' postos') + ' · ' + n(o.t) + ' tomadas' + (o.pp ? ' · <span class="evf-mau-t">' + n(o.pp) + (o.pp === 1 ? ' parado' : ' parados') + '</span>' : '')) + '</td>' +
+          '<td class="n">' + (o.pa == null ? '<span class="evf-sub">sem informação</span>' : barra(o.pa, maxPa, refN)) + '</td>' +
+          '<td class="n">' + cobPill(o.cob) + '</td></tr>';
+      }).join(''),
+      'A linha fina em cada barra marca a média nacional de tomadas avariadas agora (' + p(refN) + ').');
   }
 
   // ---------- mapa (Leaflet, carregado só quando é preciso) ----------
@@ -265,14 +323,38 @@
     var semNada = R.concelhos.filter(function (c) { return c.t > 0 && c.t - c.a - c.u === 0 && c.a > 0; });
     var html = '';
     if (!temJanela) html += '<p class="evf-aviso">O histórico começou a ' + esc(dataCurta(R.historico.desde)) + '. Até haver pelo menos dois dias, as tabelas mostram o estado do momento.</p>';
-    html += '<h4 class="evf-h">Operadores (com 150 tomadas ou mais)</h4><div class="evf-scroll"><table class="evf-tabela"><thead><tr><th>Operador</th><th class="n">Tomadas</th><th class="n">Avariadas agora</th>' + (temJanela ? '<th class="n">' + esc(rotulo) + '</th>' : '') + '<th class="n">Estado comunicado</th></tr></thead><tbody>' +
-      ops.map(function (o) { var cob = temJanela ? o.c30 : o.c; return '<tr><td>' + esc(o.n) + '</td><td class="n">' + n(o.t) + '</td><td class="n">' + p(o.pa) + '</td>' + (temJanela ? '<td class="n">' + p(o.p30) + '</td>' : '') + '<td class="n">' + p(cob) + (cob != null && cob < 90 ? ' ⚠' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
-      '<p class="evf-sub">"Estado comunicado" é a parte das tomadas para as quais o operador informa o estado. Abaixo de 90% (⚠), a percentagem de avarias pode parecer melhor do que é.</p>';
-    html += '<h4 class="evf-h">Concelhos com mais avarias (40 tomadas ou mais)</h4><div class="evf-scroll"><table class="evf-tabela"><thead><tr><th>Concelho</th><th class="n">Tomadas</th><th class="n">' + esc(rotulo) + '</th><th class="n">Estado comunicado</th></tr></thead><tbody>' +
-      conc.map(function (c) { var cob = temJanela ? c.c30 : c.c; return '<tr><td><a class="evf-c" data-c="' + esc(c.s) + '">' + esc(c.n) + '</a></td><td class="n">' + n(c.t) + '</td><td class="n">' + p(c[col]) + '</td><td class="n">' + p(cob) + (cob != null && cob < 90 ? ' ⚠' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
-    html += '<h4 class="evf-h">Postos parados há mais tempo</h4><div class="evf-scroll"><table class="evf-tabela"><thead><tr><th>Concelho</th><th>Operador</th><th class="n">Potência</th><th class="n">Parado</th></tr></thead><tbody>' +
-      R.paradosHaMaisTempo.slice(0, 15).map(function (x) { return '<tr><td><a class="evf-c" data-c="' + esc(x.s) + '">' + esc(x.m) + '</a></td><td>' + esc(x.o) + '</td><td class="n">' + (x.kw ? n(Math.round(x.kw)) + ' kW' : '') + '</td><td class="n">' + esc(textoParado(x.desde, x.desdeInicio).replace('Parado ', '')) + '</td></tr>'; }).join('') + '</tbody></table></div>';
-    if (semNada.length) html += '<h4 class="evf-h">Concelhos sem nenhuma tomada a funcionar agora</h4><p>' + semNada.map(function (c) { return '<a class="evf-c" data-c="' + esc(c.s) + '">' + esc(c.n) + '</a> (' + n(c.t) + ')'; }).join(', ') + '</p>';
+    var ref = col === 'p30' ? R.nacional.pct30 : R.nacional.pctAgora;
+    var opsAsc = ops.slice().sort(function (a, b) { return a[col] - b[col]; });
+    var maxO = Math.max.apply(null, ops.map(function (o) { return Math.max(o.pa || 0, o.p30 || 0); }).concat([ref || 0, 1]));
+    html += '<h4 class="evf-h">Operadores, do mais fiável para o menos fiável</h4><div class="evf-sub evf-h-sub">Com 150 tomadas ou mais. Média nacional: ' + p(ref) + (temJanela ? ' nos últimos ' + Math.min(30, R.historico.diasNaJanela) + ' dias' : ' agora') + '.</div>' +
+      tabela(
+        ['#', 'Operador', { t: temJanela ? 'Avariadas, ' + Math.min(30, R.historico.diasNaJanela) + ' dias' : 'Avariadas agora', c: 'n' }].concat(temJanela ? [{ t: 'Agora', c: 'n evf-opc' }] : []).concat([{ t: 'Estado comunicado', c: 'n' }]),
+        opsAsc.map(function (o, i) {
+          var cob = temJanela ? o.c30 : o.c;
+          return '<tr><td class="evf-rank">' + (i + 1) + '</td><td>' + nome(o.n, n(o.t) + ' tomadas') + '</td>' +
+            '<td class="n">' + barra(o[col], maxO, ref) + '</td>' +
+            (temJanela ? '<td class="n evf-opc">' + p(o.pa) + '</td>' : '') +
+            '<td class="n">' + cobPill(cob) + '</td></tr>';
+        }).join(''),
+        'A linha fina em cada barra marca a média nacional. "Estado comunicado" é a parte das tomadas para as quais o operador informa o estado; abaixo de 90%, a percentagem de avarias pode parecer melhor do que é.');
+    var maxC = Math.max.apply(null, conc.map(function (c) { return c[col] || 0; }).concat([1]));
+    html += '<h4 class="evf-h">Concelhos com mais avarias</h4><div class="evf-sub evf-h-sub">Com 40 tomadas ou mais. Toca num concelho para ver os postos.</div>' +
+      tabela(
+        ['#', 'Concelho', { t: rotulo, c: 'n' }, { t: 'Estado comunicado', c: 'n' }],
+        conc.map(function (c, i) {
+          var cob = temJanela ? c.c30 : c.c;
+          return '<tr><td class="evf-rank">' + (i + 1) + '</td><td>' + nome('<a class="evf-c" data-c="' + esc(c.s) + '">' + esc(c.n) + '</a>', (c.z ? esc(c.z) + ' · ' : '') + n(c.t) + ' tomadas', true) + '</td>' +
+            '<td class="n">' + barra(c[col], maxC, ref) + '</td><td class="n">' + cobPill(cob) + '</td></tr>';
+        }).join(''));
+    html += '<h4 class="evf-h">Postos parados há mais tempo</h4><div class="evf-sub evf-h-sub">Todas as tomadas avariadas, segundo o operador.</div>' +
+      tabela(
+        ['#', 'Posto', { t: 'Potência', c: 'n evf-opc' }, { t: 'Parado', c: 'n' }],
+        R.paradosHaMaisTempo.slice(0, 15).map(function (x, i) {
+          return '<tr><td class="evf-rank">' + (i + 1) + '</td><td>' + nome(esc(x.o), '<a class="evf-c" data-c="' + esc(x.s) + '">' + esc(x.m) + '</a>' + (x.esc ? ' · ' + esc(x.esc) : ''), true) + '</td>' +
+            '<td class="n evf-opc">' + (x.kw ? n(Math.round(x.kw)) + ' kW' : '') + '</td>' +
+            '<td class="n"><span class="evf-pill mau">' + esc(textoParado(x.desde, x.desdeInicio).replace('Parado ', '')) + '</span></td></tr>';
+        }).join(''));
+    if (semNada.length) html += '<h4 class="evf-h">Concelhos sem nenhuma tomada a funcionar agora</h4><div class="evf-chips">' + semNada.map(function (c) { return '<a class="evf-chip" data-c="' + esc(c.s) + '">' + esc(c.n) + ' <span>' + n(c.t) + '</span></a>'; }).join('') + '</div>';
     var q = R.qualidade;
     if (q && q.semLocalizacaoValida) html += '<p class="evf-sub">' + n(q.semLocalizacaoValida) + ' tomadas não aparecem nos concelhos porque a fonte não indica o concelho e as coordenadas comunicadas estão fora de Portugal ou longe de qualquer outro posto. Contam para os totais nacionais e dos operadores.</p>';
     el.innerHTML = html;
