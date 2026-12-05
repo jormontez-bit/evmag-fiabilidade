@@ -409,6 +409,9 @@ escrever(path.join(DIR_SAIDA, 'serie.json'), {
   campos: ['geradoEm', 'tomadas', 'disponiveis', 'aCarregar', 'avariadas', 'semInfo', 'bloqueadas'],
   linhas: serie.filter((l) => l[0] >= limiteSerie),
 });
+// código da ferramenta, servido junto com os dados (o WordPress altera JavaScript colado nas páginas)
+const fJs = new URL('./ferramenta.js', import.meta.url);
+if (fs.existsSync(fJs)) fs.copyFileSync(fJs, path.join(DIR_SAIDA, 'ferramenta.js'));
 fs.writeFileSync(path.join(DIR_SAIDA, 'index.html'),
   '<!doctype html><meta charset="utf-8"><title>EVMag · dados de fiabilidade</title><p>Dados para a ferramenta de fiabilidade do <a href="https://evmag.pt">EVMag</a>. Atualizado: ' + geradoEm + '</p>');
 

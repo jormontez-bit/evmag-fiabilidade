@@ -1,0 +1,306 @@
+// EVMag · Fiabilidade da rede de carregamento · código da ferramenta
+// Publicado em https://jormontez-bit.github.io/evmag-fiabilidade/ferramenta.js pelo recolhedor.
+(function () {
+  'use strict';
+  var DADOS = 'https://jormontez-bit.github.io/evmag-fiabilidade/';
+  var root = document.getElementById('evf');
+  if (!root || root.dataset.iniciado) return;
+  root.dataset.iniciado = '1';
+
+  // ---------- utilitários ----------
+  var NF = new Intl.NumberFormat('de-DE');
+  var NF1 = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  function n(x) { return x == null ? '' : NF.format(x); }
+  function p(x) { return x == null ? 'sem dados' : NF1.format(x) + '%'; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function $(id) { return document.getElementById(id); }
+  function norm(s) { return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); }
+  function getJSON(u) { return fetch(DADOS + u, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+  var DIA = 864e5;
+  function dias(desde) { return Math.floor((Date.now() - new Date(desde).getTime()) / DIA); }
+  function haQuanto(iso) {
+    var m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    if (m < 2) return 'há instantes';
+    if (m < 60) return 'há ' + m + ' minutos';
+    var h = Math.round(m / 60); if (h < 24) return 'há ' + h + (h === 1 ? ' hora' : ' horas');
+    var d = Math.round(h / 24); return 'há ' + d + (d === 1 ? ' dia' : ' dias');
+  }
+  function dataCurta(iso) { return new Date(iso).toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', timeZone: 'Europe/Lisbon' }); }
+  function textoParado(desde, inicio) {
+    var d = dias(desde);
+    if (inicio) return d < 1 ? 'Parado desde o início do registo' : 'Parado há pelo menos ' + d + (d === 1 ? ' dia' : ' dias');
+    if (d < 1) return 'Parado desde ' + new Date(desde).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Lisbon' });
+    return 'Parado há ' + d + (d === 1 ? ' dia' : ' dias');
+  }
+  function janelaTxt(pre) { var d = Math.min(30, R.historico.diasNaJanela); return d <= 1 ? (pre === 'nos' ? 'no último dia' : 'do último dia') : pre + ' últimos ' + d + ' dias'; }
+  var ESTADO = { D: 'disponível', C: 'a carregar', A: 'avariada', I: 'avariada', B: 'bloqueada', U: 'sem informação' };
+  var LEIT_MIN = 48; // cerca de um dia de verificações
+  function origem() { var m = location.search.match(/[?&]de=([^&]+)/); return m ? decodeURIComponent(m[1]) : (document.referrer.indexOf(location.host) > -1 ? 'interno' : (document.referrer ? 'externo' : 'direto')); }
+  function evento(acao, concelho) { try { if (window.gtag) window.gtag('event', 'ferramenta_evmag', { ferramenta: 'fiabilidade', acao: acao, modelo_a: concelho || '', origem: origem() }); } catch (e) {} }
+
+  var R = null, atual = null, mapa = null, camada = null, marcadores = {};
+
+  // ---------- classificação de um posto ----------
+  function classe(pt) {
+    var c = pt.tom.map(function (t) { return t[3]; });
+    var conhecidas = c.filter(function (x) { return x !== 'U'; });
+    if (!conhecidas.length) return 'cin';
+    if (pt.parado) return 'mau';
+    if (c.some(function (x) { return x === 'A' || x === 'I'; })) return 'par';
+    return 'ok';
+  }
+  var COR = { ok: '#02B169', par: '#F59E0B', mau: '#9F1239', cin: '#94A3B8' };
+
+  // ---------- topo nacional ----------
+  function kpis() {
+    var N = R.nacional;
+    $('evf-kpis').innerHTML =
+      kpi(n(N.tomadas), 'tomadas na rede pública, ' + n(N.postos) + ' postos') +
+      kpi(p(N.pctAgora), 'das tomadas avariadas agora (' + n(N.avariadas) + ')') +
+      kpi(p(R.tipo2.pctAgora), 'das tomadas Tipo 2 avariadas') +
+      kpi(p(R.ccs2.pctAgora), 'das tomadas CCS2 avariadas') +
+      kpi(n(N.postosParados), 'postos com todas as tomadas avariadas');
+    var min = (Date.now() - new Date(R.atualizado).getTime()) / 60000;
+    $('evf-atual').textContent = 'Fonte: Ponto de Acesso Nacional (MOBI.E). Tratamento: EVMag. Última leitura ' + haQuanto(R.atualizado) + ', às ' + new Date(R.atualizado).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Lisbon' }) + '.';
+    if (min > 90) { $('evf-atraso').hidden = false; $('evf-atraso').textContent = 'Atenção: os dados não são atualizados ' + haQuanto(R.atualizado) + '. O estado dos postos pode ter mudado entretanto.'; }
+    $('evf-hist').textContent = 'Dados atualizados ' + haQuanto(R.atualizado) + '. Histórico recolhido desde ' + dataCurta(R.historico.desde) + ' (' + R.historico.diasNaJanela + (R.historico.diasNaJanela === 1 ? ' dia' : ' dias') + ' na janela de 30).';
+  }
+  function kpi(v, t) { return '<div class="evf-kpi"><b>' + v + '</b><span>' + esc(t) + '</span></div>'; }
+
+  // ---------- concelho ----------
+  function porSlug(s) { for (var i = 0; i < R.concelhos.length; i++) if (R.concelhos[i].s === s) return R.concelhos[i]; return null; }
+  function procurar(txt) {
+    var q = norm(txt); if (!q) return null;
+    var exato = R.concelhos.filter(function (c) { return norm(c.n) === q; })[0];
+    if (exato) return exato;
+    var inicio = R.concelhos.filter(function (c) { return norm(c.n).indexOf(q) === 0; });
+    return inicio.length === 1 ? inicio[0] : null;
+  }
+  function abrirConcelho(slug, origemAcao) {
+    var c = porSlug(slug); if (!c) return;
+    $('evf-q').value = c.n;
+    $('evf-c').innerHTML = '<p class="evf-sub">A carregar ' + esc(c.n) + '…</p>';
+    getJSON('concelho/' + slug + '.json').then(function (d) {
+      atual = d; desenharConcelho();
+      try { var u = new URL(location.href); u.searchParams.set('concelho', slug); history.replaceState(null, '', u); } catch (e) {}
+      evento(origemAcao || 'escolher', slug);
+    }).catch(function () { $('evf-c').innerHTML = '<p class="evf-aviso">Não foi possível carregar este concelho. Tenta de novo daqui a pouco.</p>'; });
+  }
+
+  function frase(d) {
+    var hist = R.historico.diasNaJanela >= 2;
+    var nac = hist && R.nacional.pct30 != null ? R.nacional.pct30 : R.nacional.pctAgora;
+    var loc = hist && d.total.pct30 != null ? d.total.pct30 : d.total.pctAgora;
+    var janela = hist && d.total.pct30 != null ? janelaTxt('nos') : 'agora';
+    if (loc == null || d.total.semInfo === d.total.tomadas) return 'Nenhum operador comunica o estado das tomadas deste concelho.';
+    if (d.total.tomadas < 10) return 'Concelho com poucas tomadas: ' + p(loc) + ' avariadas ' + janela + '. Com tão poucas, uma só avaria pesa muito.';
+    var dif = loc - nac;
+    var comp = Math.abs(dif) < 1 ? 'em linha com a média nacional' : (dif > 0 ? 'acima da média nacional' : 'abaixo da média nacional');
+    var cob = d.total.cobertura;
+    return p(loc) + ' das tomadas avariadas ' + janela + ', ' + comp + ' (' + p(nac) + ').' + (cob != null && cob < 90 ? ' Atenção: os operadores só comunicam o estado de ' + p(cob) + ' das tomadas deste concelho.' : '');
+  }
+
+  function desenharConcelho() {
+    var d = atual;
+    var parados = d.postos.filter(function (x) { return x.parado; }).length;
+    var html = '<h3 class="evf-h">' + esc(d.nome) + '</h3><div class="evf-sub">' + esc(d.regiao || '') + '</div>' +
+      '<p class="evf-frase">' + esc(frase(d)) + '</p>' +
+      '<div class="evf-kpis">' +
+      kpi(n(d.postos.length), parados ? 'postos, ' + n(parados) + (parados === 1 ? ' parado' : ' parados') : 'postos, nenhum totalmente parado') +
+      kpi(n(d.tipo2.tomadas), 'tomadas Tipo 2, ' + (d.tipo2.tomadas ? p(d.tipo2.pctAgora) + ' avariadas' : 'nenhuma')) +
+      kpi(n(d.ccs2.tomadas), 'tomadas CCS2, ' + (d.ccs2.tomadas ? p(d.ccs2.pctAgora) + ' avariadas' : 'nenhuma')) +
+      '</div>' +
+      '<div class="evf-map" id="evf-map" role="img" aria-label="Mapa dos postos de ' + esc(d.nome) + '"></div>' +
+      '<div class="evf-legenda"><span><i style="background:#02B169"></i>a funcionar</span><span><i style="background:#F59E0B"></i>com tomadas avariadas</span><span><i style="background:#9F1239"></i>parado</span><span><i style="background:#94A3B8"></i>sem informação</span></div>' +
+      '<div class="evf-filtros">' +
+      '<select id="evf-f-tipo" aria-label="Tipo de tomada"><option value="">Todas as tomadas</option><option value="Tipo 2">Tipo 2</option><option value="CCS2">CCS2</option></select>' +
+      '<select id="evf-f-ord" aria-label="Ordenar"><option value="pot">Mais potentes primeiro</option><option value="mau">Menos fiáveis primeiro</option><option value="bom">Mais fiáveis primeiro</option></select>' +
+      '<label><input type="checkbox" id="evf-f-rap"> Só 50 kW ou mais</label>' +
+      '<label><input type="checkbox" id="evf-f-prob"> Só com avarias</label>' +
+      '</div><div class="evf-sub" id="evf-conta"></div><div class="evf-lista" id="evf-lista"></div>' +
+      '<h4 class="evf-h">Operadores em ' + esc(d.nome) + '</h4><div class="evf-scroll" id="evf-ops"></div>';
+    $('evf-c').innerHTML = html;
+    ['evf-f-tipo', 'evf-f-ord', 'evf-f-rap', 'evf-f-prob'].forEach(function (id) { $(id).addEventListener('change', desenharLista); });
+    desenharLista();
+    desenharOperadoresConcelho();
+    carregarMapa(desenharMapa);
+  }
+
+  function filtrados() {
+    var tipo = $('evf-f-tipo').value, rap = $('evf-f-rap').checked, prob = $('evf-f-prob').checked, ord = $('evf-f-ord').value;
+    var l = atual.postos.filter(function (x) {
+      if (tipo && !x.tom.some(function (t) { return t[1] === tipo; })) return false;
+      if (rap && !(x.kw >= 50)) return false;
+      if (prob && !x.tom.some(function (t) { return t[3] === 'A' || t[3] === 'I'; })) return false;
+      return true;
+    });
+    function f(x) { return x.f.leituras >= LEIT_MIN && x.f.pct30 != null ? x.f.pct30 : -1; }
+    if (ord === 'mau') l.sort(function (a, b) { return (b.parado ? 1 : 0) - (a.parado ? 1 : 0) || f(b) - f(a); });
+    else if (ord === 'bom') l.sort(function (a, b) { var fa = f(a), fb = f(b); if (fa < 0) fa = 999; if (fb < 0) fb = 999; return fa - fb || (b.kw || 0) - (a.kw || 0); });
+    else l.sort(function (a, b) { return (b.kw || 0) - (a.kw || 0); });
+    return l;
+  }
+
+  function cartao(x) {
+    var cl = classe(x);
+    var pill = cl === 'mau' ? textoParado(x.paradoDesde, x.paradoDesdeInicio) : cl === 'par' ? 'Com tomadas avariadas' : cl === 'ok' ? 'A funcionar' : 'Sem informação do operador';
+    var toms = x.tom.map(function (t) {
+      return '<span class="evf-tom ' + t[3] + '"><i></i>' + esc(t[1]) + (t[2] ? ' · ' + n(Math.round(t[2])) + ' kW' : '') + ' · ' + ESTADO[t[3]] + '</span>';
+    }).join('');
+    var fiab, F = x.f;
+    if ((F.leiturasPosto || 0) >= LEIT_MIN && F.disp30 != null) {
+      var horas = function (h) { return h >= 48 ? n(Math.round(h / 24)) + ' dias' : NF1.format(h).replace(',0', '') + ' h'; };
+      fiab = '<div class="evf-fiab"><div class="evf-sub">' + esc((function () { var t = janelaTxt('nos'); return t.charAt(0).toUpperCase() + t.slice(1); })()) + ':</div>' +
+        '<div class="evf-stats"><span>Utilizável <b>' + p(F.disp30) + '</b> do tempo</span>' +
+        '<span><b>' + n(F.episodios) + '</b> ' + (F.episodios === 1 ? 'episódio' : 'episódios') + ' de avaria</span>' +
+        (F.horasParado > 0 ? '<span>Parado cerca de <b>' + horas(F.horasParado) + '</b></span>' : '') +
+        (F.horasParcial > 0 ? '<span>Com avarias parciais cerca de <b>' + horas(F.horasParcial) + '</b></span>' : '') +
+        '</div>' + faixa(F.faixa) + '</div>';
+    } else if ((F.leiturasPosto || 0) >= LEIT_MIN) {
+      fiab = '<div class="evf-fiab">O operador não comunica o estado deste posto.</div>';
+    } else {
+      fiab = '<div class="evf-fiab evf-sub">Histórico ainda curto para medir a fiabilidade.</div>';
+    }
+    return '<div class="evf-posto ' + cl + '" id="evf-p-' + esc(x.id) + '">' +
+      '<div class="evf-posto-top"><span class="evf-posto-nome">' + esc(x.o) + (x.esc ? ' · ' + esc(x.esc) : '') + (x.kw ? ' · até ' + n(Math.round(x.kw)) + ' kW' : '') + '</span>' +
+      '<span class="evf-pill ' + cl + '">' + esc(pill) + '</span></div>' +
+      '<div class="evf-toms">' + toms + '</div>' + fiab +
+      '<div class="evf-links"><a href="https://www.google.com/maps/search/?api=1&query=' + x.lat + ',' + x.lng + '" target="_blank" rel="noopener">Abrir no Google Maps</a>' +
+      '<button type="button" data-ver="' + esc(x.id) + '">Ver no mapa</button>' +
+      '<span class="evf-sub">Código ' + esc(x.id) + (x.est ? ' · concelho estimado pela localização' : '') + '</span></div></div>';
+  }
+
+  var LEG_FAIXA = { o: 'a funcionar', p: 'com avarias parciais', x: 'parado', u: 'sem informação', '-': 'sem dados' };
+  function faixa(str) {
+    if (!str) return '';
+    var fim = new Date(R.atualizado).getTime(), out = '';
+    for (var i = 0; i < str.length; i++) {
+      var d = new Date(fim - (str.length - 1 - i) * DIA).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short', timeZone: 'Europe/Lisbon' });
+      out += '<span class="' + (str[i] === '-' ? '' : str[i]) + '" title="' + d + ': ' + LEG_FAIXA[str[i]] + '"></span>';
+    }
+    return '<div class="evf-faixa" role="img" aria-label="Estado do posto em cada um dos últimos ' + str.length + ' dias">' + out + '</div><div class="evf-faixa-leg"><span>há ' + (str.length - 1) + ' dias</span><span>hoje</span></div>';
+  }
+
+  var MOSTRAR = 25;
+  function desenharLista(mais) {
+    var l = filtrados();
+    var lim = mais ? l.length : Math.min(l.length, MOSTRAR);
+    $('evf-conta').textContent = l.length === atual.postos.length ? n(l.length) + ' postos' : n(l.length) + ' de ' + n(atual.postos.length) + ' postos';
+    $('evf-lista').innerHTML = l.slice(0, lim).map(cartao).join('') +
+      (lim < l.length ? '<button type="button" class="evf-btn evf-sec evf-mais" id="evf-mais">Mostrar os ' + n(l.length) + ' postos</button>' : '');
+    if ($('evf-mais')) $('evf-mais').addEventListener('click', function () { desenharLista(true); });
+    $('evf-lista').querySelectorAll('[data-ver]').forEach(function (b) {
+      b.addEventListener('click', function () { var m = marcadores[b.getAttribute('data-ver')]; if (m && mapa) { $('evf-map').scrollIntoView({ behavior: 'smooth', block: 'center' }); mapa.setView(m.getLatLng(), 16); m.openPopup(); } });
+    });
+    if (mapa) desenharMapa();
+  }
+
+  function desenharOperadoresConcelho() {
+    var ops = {};
+    atual.postos.forEach(function (x) {
+      var o = ops[x.o] || (ops[x.o] = { t: 0, a: 0, u: 0, pp: 0, n: 0 });
+      o.n++; if (x.parado) o.pp++;
+      x.tom.forEach(function (t) { o.t++; if (t[3] === 'A' || t[3] === 'I') o.a++; if (t[3] === 'U') o.u++; });
+    });
+    var l = Object.keys(ops).map(function (k) { var o = ops[k]; o.nome = k; o.pa = o.t - o.u > 0 ? Math.round(o.a / o.t * 1000) / 10 : null; o.cob = o.t ? Math.round((o.t - o.u) / o.t * 1000) / 10 : null; return o; })
+      .sort(function (a, b) { return b.t - a.t; });
+    $('evf-ops').innerHTML = '<table class="evf-tabela"><thead><tr><th>Operador</th><th class="n">Postos</th><th class="n">Tomadas</th><th class="n">Avariadas agora</th><th class="n">Estado comunicado</th></tr></thead><tbody>' +
+      l.map(function (o) { return '<tr><td>' + esc(o.nome) + '</td><td class="n">' + n(o.n) + (o.pp ? ' (' + n(o.pp) + ' parado' + (o.pp > 1 ? 's' : '') + ')' : '') + '</td><td class="n">' + n(o.t) + '</td><td class="n">' + (o.pa == null ? 'sem informação' : p(o.pa)) + '</td><td class="n">' + p(o.cob) + '</td></tr>'; }).join('') +
+      '</tbody></table>';
+  }
+
+  // ---------- mapa (Leaflet, carregado só quando é preciso) ----------
+  var leafletPronto = null;
+  function carregarMapa(cb) {
+    if (window.L && window.L.map) return cb();
+    if (!leafletPronto) {
+      leafletPronto = new Promise(function (res, rej) {
+        var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; document.head.appendChild(css);
+        var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s);
+      });
+    }
+    leafletPronto.then(cb).catch(function () { var m = $('evf-map'); if (m) m.hidden = true; });
+  }
+  function desenharMapa() {
+    var el = $('evf-map'); if (!el || !window.L) return;
+    if (!mapa || mapa.getContainer() !== el) {
+      mapa = L.map(el, { scrollWheelZoom: false });
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; colaboradores do OpenStreetMap' }).addTo(mapa);
+      camada = L.layerGroup().addTo(mapa);
+    }
+    camada.clearLayers(); marcadores = {};
+    var l = filtrados(), b = [];
+    l.forEach(function (x) {
+      var cl = classe(x);
+      var m = L.circleMarker([x.lat, x.lng], { radius: x.kw >= 50 ? 8 : 6, color: '#fff', weight: 1.5, fillColor: COR[cl], fillOpacity: 0.95 });
+      var fi = x.f.leituras >= LEIT_MIN && x.f.pct30 != null ? '<br>Avariado em ' + p(x.f.pct30) + ' das verificações' : '';
+      m.bindPopup('<b>' + esc(x.o) + '</b>' + (x.kw ? ' · até ' + n(Math.round(x.kw)) + ' kW' : '') + '<br>' + x.tom.map(function (t) { return esc(t[1]) + ': ' + ESTADO[t[3]]; }).join('<br>') + fi);
+      m.on('click', function () { var c = $('evf-p-' + x.id); if (c) c.style.boxShadow = '0 0 0 3px #02B16955'; });
+      m.addTo(camada); marcadores[x.id] = m; b.push([x.lat, x.lng]);
+    });
+    if (b.length) mapa.fitBounds(b, { padding: [24, 24], maxZoom: 15 });
+    setTimeout(function () { mapa.invalidateSize(); }, 50);
+  }
+
+  // ---------- localização ----------
+  function pelaLocalizacao() {
+    if (!navigator.geolocation) return;
+    $('evf-geo').textContent = 'A localizar…';
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      var la = pos.coords.latitude, lo = pos.coords.longitude, melhor = null, dm = Infinity;
+      R.concelhos.forEach(function (c) { var d = Math.pow(c.lat - la, 2) + Math.pow((c.lng - lo) * Math.cos(la * Math.PI / 180), 2); if (d < dm) { dm = d; melhor = c; } });
+      $('evf-geo').textContent = 'Usar a minha localização';
+      if (melhor) abrirConcelho(melhor.s, 'localizacao');
+    }, function () { $('evf-geo').textContent = 'Localização indisponível'; }, { timeout: 10000, maximumAge: 600000 });
+  }
+
+  // ---------- panorama nacional ----------
+  function desenharNacional() {
+    var el = $('evf-p-nacional'); if (el.dataset.feito) return; el.dataset.feito = '1';
+    var temJanela = R.historico.diasNaJanela >= 2;
+    var col = temJanela ? 'p30' : 'pa';
+    var rotulo = temJanela ? 'Avariadas, ' + Math.min(30, R.historico.diasNaJanela) + ' dias' : 'Avariadas agora';
+    var ops = R.operadores.filter(function (o) { return o.t >= 150 && o[col] != null; }).sort(function (a, b) { return b[col] - a[col]; });
+    var conc = R.concelhos.filter(function (c) { return c.t >= 40 && c[col] != null; }).sort(function (a, b) { return b[col] - a[col]; }).slice(0, 15);
+    var semNada = R.concelhos.filter(function (c) { return c.t > 0 && c.t - c.a - c.u === 0 && c.a > 0; });
+    var html = '';
+    if (!temJanela) html += '<p class="evf-aviso">O histórico começou a ' + esc(dataCurta(R.historico.desde)) + '. Até haver pelo menos dois dias, as tabelas mostram o estado do momento.</p>';
+    html += '<h4 class="evf-h">Operadores (com 150 tomadas ou mais)</h4><div class="evf-scroll"><table class="evf-tabela"><thead><tr><th>Operador</th><th class="n">Tomadas</th><th class="n">Avariadas agora</th>' + (temJanela ? '<th class="n">' + esc(rotulo) + '</th>' : '') + '<th class="n">Estado comunicado</th></tr></thead><tbody>' +
+      ops.map(function (o) { var cob = temJanela ? o.c30 : o.c; return '<tr><td>' + esc(o.n) + '</td><td class="n">' + n(o.t) + '</td><td class="n">' + p(o.pa) + '</td>' + (temJanela ? '<td class="n">' + p(o.p30) + '</td>' : '') + '<td class="n">' + p(cob) + (cob != null && cob < 90 ? ' ⚠' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+      '<p class="evf-sub">"Estado comunicado" é a parte das tomadas para as quais o operador informa o estado. Abaixo de 90% (⚠), a percentagem de avarias pode parecer melhor do que é.</p>';
+    html += '<h4 class="evf-h">Concelhos com mais avarias (40 tomadas ou mais)</h4><div class="evf-scroll"><table class="evf-tabela"><thead><tr><th>Concelho</th><th class="n">Tomadas</th><th class="n">' + esc(rotulo) + '</th><th class="n">Estado comunicado</th></tr></thead><tbody>' +
+      conc.map(function (c) { var cob = temJanela ? c.c30 : c.c; return '<tr><td><a class="evf-c" data-c="' + esc(c.s) + '">' + esc(c.n) + '</a></td><td class="n">' + n(c.t) + '</td><td class="n">' + p(c[col]) + '</td><td class="n">' + p(cob) + (cob != null && cob < 90 ? ' ⚠' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    html += '<h4 class="evf-h">Postos parados há mais tempo</h4><div class="evf-scroll"><table class="evf-tabela"><thead><tr><th>Concelho</th><th>Operador</th><th class="n">Potência</th><th class="n">Parado</th></tr></thead><tbody>' +
+      R.paradosHaMaisTempo.slice(0, 15).map(function (x) { return '<tr><td><a class="evf-c" data-c="' + esc(x.s) + '">' + esc(x.m) + '</a></td><td>' + esc(x.o) + '</td><td class="n">' + (x.kw ? n(Math.round(x.kw)) + ' kW' : '') + '</td><td class="n">' + esc(textoParado(x.desde, x.desdeInicio).replace('Parado ', '')) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    if (semNada.length) html += '<h4 class="evf-h">Concelhos sem nenhuma tomada a funcionar agora</h4><p>' + semNada.map(function (c) { return '<a class="evf-c" data-c="' + esc(c.s) + '">' + esc(c.n) + '</a> (' + n(c.t) + ')'; }).join(', ') + '</p>';
+    var q = R.qualidade;
+    if (q && q.semLocalizacaoValida) html += '<p class="evf-sub">' + n(q.semLocalizacaoValida) + ' tomadas não aparecem nos concelhos porque a fonte não indica o concelho e as coordenadas comunicadas estão fora de Portugal ou longe de qualquer outro posto. Contam para os totais nacionais e dos operadores.</p>';
+    el.innerHTML = html;
+    el.querySelectorAll('[data-c]').forEach(function (a) { a.addEventListener('click', function () { tab('concelho'); abrirConcelho(a.getAttribute('data-c'), 'nacional'); root.scrollIntoView({ behavior: 'smooth' }); }); });
+  }
+
+  function tab(nome) {
+    root.querySelectorAll('.evf-tab').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.tab === nome ? 'true' : 'false'); });
+    $('evf-p-concelho').hidden = nome !== 'concelho';
+    $('evf-p-nacional').hidden = nome !== 'nacional';
+    if (nome === 'nacional') { desenharNacional(); evento('nacional'); }
+    if (nome === 'concelho' && mapa) setTimeout(function () { mapa.invalidateSize(); }, 50);
+  }
+
+  // ---------- arranque ----------
+  getJSON('resumo.json').then(function (r) {
+    R = r; kpis();
+    $('evf-lista-c').innerHTML = R.concelhos.map(function (c) { return '<option value="' + esc(c.n) + '">'; }).join('');
+    var q = $('evf-q');
+    function tentar() { var c = procurar(q.value); if (c && (!atual || atual.slug !== c.s)) abrirConcelho(c.s); }
+    q.addEventListener('change', tentar);
+    q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); tentar(); } });
+    $('evf-geo').addEventListener('click', pelaLocalizacao);
+    root.querySelectorAll('.evf-tab').forEach(function (b) { b.addEventListener('click', function () { tab(b.dataset.tab); }); });
+    var m = location.search.match(/[?&]concelho=([^&]+)/);
+    if (m && porSlug(decodeURIComponent(m[1]))) abrirConcelho(decodeURIComponent(m[1]), 'link');
+    else $('evf-c').innerHTML = '<p class="evf-sub">Escolhe um concelho para ver cada posto, o estado das tomadas e a fiabilidade nos últimos 30 dias.</p>';
+  }).catch(function () {
+    $('evf-kpis').innerHTML = '<div class="evf-aviso">Os dados da rede não estão disponíveis neste momento. Tenta de novo daqui a alguns minutos.</div>';
+  });
+})();
