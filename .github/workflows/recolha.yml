@@ -2,7 +2,7 @@ name: Recolha Mobi.Data
 
 on:
   schedule:
-    - cron: '*/30 * * * *'   # de 30 em 30 minutos (hora UTC; o GitHub pode atrasar alguns minutos)
+    - cron: '3,33 * * * *'   # de 30 em 30 minutos (hora UTC; o GitHub pode atrasar alguns minutos)
   workflow_dispatch:          # permite correr à mão no separador Actions
 
 permissions:
