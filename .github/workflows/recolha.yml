@@ -51,3 +51,4 @@ jobs:
         with:
           path: site
       - uses: actions/deploy-pages@v4
+        continue-on-error: true   # falhas pontuais do GitHub Pages: a recolha seguinte publica tudo
