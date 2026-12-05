@@ -262,9 +262,9 @@
       var t = 'Barómetro de Fiabilidade dos Postos de Carregamento, EVMag, ' + nomeMes(d.mes) + (d.provisorio ? ' (provisório)' : '') + '. Dados: Ponto de Acesso Nacional (MOBI.E). ' + location.href.split('#')[0];
       var b = this; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { b.textContent = 'Citação copiada'; }).catch(function () { window.prompt('Copia a citação:', t); });
     });
-    // análises: artigos do EVMag com "Barómetro de Fiabilidade" no título (só funciona dentro do evmag.pt)
-    fetch('/wp-json/wp/v2/posts?search=' + encodeURIComponent('Barómetro de Fiabilidade') + '&per_page=12&_fields=title,link,date').then(function (r) { return r.ok ? r.json() : []; }).then(function (l) {
-      l = (l || []).filter(function (x) { return /bar[óo]metro de fiabilidade/i.test(x.title.rendered); });
+    // análises: artigos publicados do EVMag cujo excerto refere o Barómetro de Fiabilidade (como o modelo do artigo mensal); só funciona dentro do evmag.pt
+    fetch('/wp-json/wp/v2/posts?search=' + encodeURIComponent('Barómetro de Fiabilidade') + '&per_page=20&_fields=title,link,date,excerpt').then(function (r) { return r.ok ? r.json() : []; }).then(function (l) {
+      l = (l || []).filter(function (x) { return /bar[óo]metro de fiabilidade/i.test((x.excerpt && x.excerpt.rendered) || '') || /bar[óo]metro de fiabilidade/i.test(x.title.rendered); });
       var el = document.getElementById('evbf-analises'); if (!el) return;
       el.innerHTML = l.length ? '<ul class="evbf-lista">' + l.map(function (x) { return '<li><a href="' + esc(x.link) + '">' + x.title.rendered + '</a></li>'; }).join('') + '</ul>' : 'A primeira análise mensal sai no início de janeiro de 2027, com os números de dezembro.';
     }).catch(function () { var el = document.getElementById('evbf-analises'); if (el) el.textContent = 'A primeira análise mensal sai no início de janeiro de 2027, com os números de dezembro.'; });
