@@ -77,20 +77,32 @@ const geradoEm = fonte.generatedAt || agora.toISOString();
 const hoje = diaLisboa(new Date(geradoEm));
 
 // ---------- 2. estado anterior ----------
+const VERSAO = 2; // mudar quando a chave das tomadas mudar: o histórico recomeça
 const fEstado = path.join(DIR_ESTADO, 'estado.json');
-const estado = lerJSON(fEstado, { v: 1, primeiraLeitura: null, ultimaGeracao: null, tomadas: {} });
+let estado = lerJSON(fEstado, null);
+if (!estado || estado.v !== VERSAO) {
+  estado = { v: VERSAO, primeiraLeitura: null, ultimaGeracao: null, tomadas: {} };
+  fs.rmSync(path.join(DIR_ESTADO, 'dias'), { recursive: true, force: true });
+  fs.rmSync(path.join(DIR_ESTADO, 'serie.json'), { force: true });
+}
+fs.mkdirSync(path.join(DIR_ESTADO, 'dias'), { recursive: true });
 const leituraRepetida = estado.ultimaGeracao === geradoEm;
 if (!estado.primeiraLeitura) estado.primeiraLeitura = geradoEm;
 
 // ---------- 3. normalizar linhas ----------
-// O painel oficial conta cada código de tomada uma só vez; fazemos o mesmo.
-const vistos = new Set();
+// Cada linha da fonte é uma tomada. O painel oficial conta códigos de tomada distintos e
+// fica abaixo do real: há operadores com códigos genéricos iguais ("3", "19") em postos
+// diferentes, e pontos com duas fichas (CCS e CHAdeMO) com o mesmo código.
+// Aqui a chave é posto + código + tipo de ficha.
+const vistos = new Map();
+const codigos = new Set();
 const tomadas = [];
-let repetidas = 0;
+let codigosPartilhados = 0;
 for (const r of fonte.rows) {
-  if (vistos.has(r.t)) { repetidas++; continue; }
-  vistos.add(r.t);
-  const chave = r.p + '|' + r.t;
+  if (codigos.has(r.t)) codigosPartilhados++; else codigos.add(r.t);
+  let chave = r.p + '|' + r.t + '|' + (r.c || '');
+  const n = (vistos.get(chave) || 0) + 1; vistos.set(chave, n);
+  if (n > 1) chave += '#' + n;
   tomadas.push({
     chave, p: r.p, t: r.t,
     cod: CODIGO[r.s] || 'U',
@@ -107,7 +119,7 @@ for (const r of fonte.rows) {
 
 // concelho estimado para tomadas sem concelho mas com coordenadas em Portugal
 const comConcelho = tomadas.filter((x) => x.m && x.coordOK);
-const qualidade = { linhasRepetidasIgnoradas: repetidas, semConcelho: 0, concelhoEstimado: 0, semLocalizacaoValida: 0, coordenadasForaDePortugal: 0 };
+const qualidade = { tomadasComCodigoPartilhado: codigosPartilhados, semConcelho: 0, concelhoEstimado: 0, semLocalizacaoValida: 0, coordenadasForaDePortugal: 0 };
 for (const x of tomadas) {
   if (!x.coordOK) qualidade.coordenadasForaDePortugal++;
   if (x.m) continue;

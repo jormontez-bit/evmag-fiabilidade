@@ -87,7 +87,7 @@
 <details class="evf-metodo">
   <summary>Como lemos os dados</summary>
   <p>A ferramenta lê de 30 em 30 minutos o Ponto de Acesso Nacional, a lista de todos os postos públicos de carregamento comunicados pelos operadores, publicada pela MOBI.E no portal Mobi.Data (data.mobie.pt).</p>
-  <p><b>Avariada</b> é uma tomada que o operador dá como fora de serviço ou inoperacional. Nos totais (país, concelho, operador, tipo de tomada), a percentagem é calculada sobre todas as tomadas, como no painel oficial; cada código de tomada conta uma só vez. Em cada posto, a percentagem de 30 dias é a parte das verificações em que as tomadas estavam avariadas, sem contar as verificações em que o operador não comunicou o estado.</p>
+  <p><b>Avariada</b> é uma tomada que o operador dá como fora de serviço ou inoperacional. Nos totais (país, concelho, operador, tipo de tomada), a percentagem é calculada sobre todas as tomadas, como no painel oficial. O total de tomadas fica ligeiramente acima do painel, que conta códigos distintos: há operadores que usam os mesmos códigos genéricos em postos diferentes, e pontos com duas fichas partilham o código. Em cada posto, a percentagem de 30 dias é a parte das verificações em que as tomadas estavam avariadas, sem contar as verificações em que o operador não comunicou o estado.</p>
   <p>O estado é o que cada operador comunica e pode ter atraso. Um posto pode funcionar mesmo aparecendo avariado, e o contrário também acontece. Algumas tomadas não têm concelho na fonte; quando têm coordenadas em Portugal, atribuímos o concelho mais próximo e assinalamos que é estimado.</p>
   <p id="evf-hist"></p>
 </details>
@@ -127,6 +127,7 @@
     if (d < 1) return 'Parado desde ' + new Date(desde).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Lisbon' });
     return 'Parado há ' + d + (d === 1 ? ' dia' : ' dias');
   }
+  function janelaTxt(pre) { var d = Math.min(30, R.historico.diasNaJanela); return d <= 1 ? (pre === 'nos' ? 'no último dia' : 'do último dia') : pre + ' últimos ' + d + ' dias'; }
   var ESTADO = { D: 'disponível', C: 'a carregar', A: 'avariada', I: 'avariada', B: 'bloqueada', U: 'sem informação' };
   var LEIT_MIN = 48; // cerca de um dia de verificações
   function origem() { var m = location.search.match(/[?&]de=([^&]+)/); return m ? decodeURIComponent(m[1]) : (document.referrer.indexOf(location.host) > -1 ? 'interno' : (document.referrer ? 'externo' : 'direto')); }
@@ -179,9 +180,10 @@
   }
 
   function frase(d) {
-    var nac = R.nacional.pct30 != null ? R.nacional.pct30 : R.nacional.pctAgora;
-    var loc = d.total.pct30 != null ? d.total.pct30 : d.total.pctAgora;
-    var janela = d.total.pct30 != null ? 'nos últimos ' + Math.min(30, R.historico.diasNaJanela) + ' dias' : 'agora';
+    var hist = R.historico.diasNaJanela >= 2;
+    var nac = hist && R.nacional.pct30 != null ? R.nacional.pct30 : R.nacional.pctAgora;
+    var loc = hist && d.total.pct30 != null ? d.total.pct30 : d.total.pctAgora;
+    var janela = hist && d.total.pct30 != null ? janelaTxt('nos') : 'agora';
     if (loc == null || d.total.semInfo === d.total.tomadas) return 'Nenhum operador comunica o estado das tomadas deste concelho.';
     if (d.total.tomadas < 10) return 'Concelho com poucas tomadas: ' + p(loc) + ' avariadas ' + janela + '. Com tão poucas, uma só avaria pesa muito.';
     var dif = loc - nac;
@@ -238,7 +240,7 @@
     }).join('');
     var fiab;
     if (x.f.leituras >= LEIT_MIN && x.f.pct30 != null) {
-      fiab = '<div class="evf-fiab">Avariado em <b>' + p(x.f.pct30) + '</b> das verificações dos últimos ' + Math.min(30, R.historico.diasNaJanela) + ' dias<div class="evf-barra"><div style="width:' + Math.min(100, x.f.pct30) + '%"></div></div></div>';
+      fiab = '<div class="evf-fiab">Avariado em <b>' + p(x.f.pct30) + '</b> das verificações ' + janelaTxt('dos') + '<div class="evf-barra"><div style="width:' + Math.min(100, x.f.pct30) + '%"></div></div></div>';
     } else if (x.f.leituras >= LEIT_MIN) {
       fiab = '<div class="evf-fiab">O operador não comunica o estado deste posto.</div>';
     } else {
