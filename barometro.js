@@ -171,8 +171,9 @@
   function corpo(d, a) {
     var N = d.nacional, nomeM = nomeMes(d.mes, true);
     var html = '';
-    if (d.provisorio) html += '<p class="evbf-aviso"><b>Mês em curso, números provisórios.</b> Dados de ' + dia(d.periodo.inicio) + ' a ' + dia(d.periodo.fim) + ' (' + d.periodo.dias + ' de ' + d.periodo.diasNoMes + ' dias). O mês fecha no dia 1 do mês seguinte e, a partir daí, os números não mudam.</p>';
-    else if (d.periodo.dias < d.periodo.diasNoMes) html += '<p class="evbf-aviso">Mês incompleto: há dados de ' + d.periodo.dias + ' dos ' + d.periodo.diasNoMes + ' dias (' + dia(d.periodo.inicio) + ' a ' + dia(d.periodo.fim) + ').</p>';
+    var intervalo = d.periodo.inicio === d.periodo.fim ? 'de ' + dia(d.periodo.inicio) : 'de ' + dia(d.periodo.inicio) + ' a ' + dia(d.periodo.fim);
+    if (d.provisorio) html += '<p class="evbf-aviso"><b>Mês em curso, números provisórios.</b> Dados ' + intervalo + ' (' + d.periodo.dias + ' de ' + d.periodo.diasNoMes + ' dias). O mês fecha no dia 1 do mês seguinte e, a partir daí, os números não mudam.</p>';
+    else if (d.periodo.dias < d.periodo.diasNoMes) html += '<p class="evbf-aviso">Mês incompleto: há dados de ' + d.periodo.dias + ' dos ' + d.periodo.diasNoMes + ' dias (' + intervalo.replace(/^de /, '') + ').</p>';
 
     // números do mês
     var prev = a ? a.nacional : null;
