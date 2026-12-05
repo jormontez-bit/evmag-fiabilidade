@@ -62,7 +62,8 @@ async function obterFonte() {
   let ultimoErro;
   for (let i = 0; i < 3; i++) {
     try {
-      const r = await fetch(FONTE, { headers: { 'User-Agent': 'EVMag-fiabilidade/1.0 (+https://evmag.pt)' } });
+      // o portal (ou a rede de distribuição à frente dele) às vezes devolve uma versão antiga: pedir sem cache
+      const r = await fetch(FONTE + '?t=' + Date.now(), { cache: 'no-store', headers: { 'User-Agent': 'EVMag-fiabilidade/1.0 (+https://evmag.pt)', 'Cache-Control': 'no-cache', Pragma: 'no-cache' } });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const texto = await r.text();
       const j = JSON.parse(texto);
@@ -73,14 +74,27 @@ async function obterFonte() {
   throw ultimoErro;
 }
 
-const { j: fonte, texto: textoFonte } = await obterFonte();
+let { j: fonte, texto: textoFonte } = await obterFonte();
+// Se vier uma versão mais antiga do que a última registada, tentar de novo; se persistir, não fazer nada.
+{
+  const ultima = lerJSON(path.join(DIR_ESTADO, 'estado.json'), {}).ultimaGeracao;
+  for (let i = 0; i < 3 && !args.ficheiro && ultima && fonte.generatedAt && fonte.generatedAt < ultima; i++) {
+    await new Promise((res) => setTimeout(res, 20000));
+    ({ j: fonte, texto: textoFonte } = await obterFonte());
+  }
+  if (ultima && fonte.generatedAt && fonte.generatedAt < ultima) {
+    console.log(JSON.stringify({ ignorada: true, motivo: 'versão antiga da fonte', recebida: fonte.generatedAt, ultima }));
+    if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'publicar=false\n');
+    process.exit(0);
+  }
+}
 const agora = args.agora ? new Date(args.agora) : new Date();
 const geradoEm = fonte.generatedAt || agora.toISOString();
 const hoje = diaLisboa(new Date(geradoEm));
 const mes = hoje.slice(0, 7);
 
 // ---------- 2. estado anterior ----------
-const VERSAO = 3; // mudar quando o formato do histórico mudar: o histórico recomeça
+const VERSAO = 4; // mudar quando o formato do histórico mudar: o histórico recomeça (4: recomeço depois da leitura antiga de 5/12/2026)
 const fEstado = path.join(DIR_ESTADO, 'estado.json');
 let estado = lerJSON(fEstado, null);
 if (!estado || estado.v !== VERSAO) {

@@ -34,9 +34,11 @@ jobs:
           node-version: '20'
 
       - name: Ler o portal e atualizar o histórico
+        id: recolha
         run: node recolher.mjs --estado estado --saida site
 
       - name: Guardar o histórico (ramo dados, sem acumular versões)
+        if: steps.recolha.outputs.publicar != 'false'
         run: |
           cd estado
           git init -q -b dados
@@ -47,8 +49,11 @@ jobs:
           git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" dados
 
       - uses: actions/configure-pages@v5
+        if: steps.recolha.outputs.publicar != 'false'
       - uses: actions/upload-pages-artifact@v3
+        if: steps.recolha.outputs.publicar != 'false'
         with:
           path: site
       - uses: actions/deploy-pages@v4
+        if: steps.recolha.outputs.publicar != 'false'
         continue-on-error: true   # falhas pontuais do GitHub Pages: a recolha seguinte publica tudo
