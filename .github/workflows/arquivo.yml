@@ -1,0 +1,60 @@
+name: Arquivo mensal
+
+# Corre depois de cada recolha. Quando há dados de um mês já fechado, junta os dias desse mês,
+# o dicionário de códigos e as cópias diárias dos ficheiros originais num ficheiro comprimido,
+# anexa-o a uma Release (arquivo-AAAA-MM) e retira as cópias originais do ramo dados.
+# As Releases não contam para o tamanho do repositório e ficam públicas para quem quiser verificar os dados.
+
+on:
+  workflow_run:
+    workflows: ['Recolha Mobi.Data']
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: recolha
+  cancel-in-progress: false
+
+jobs:
+  arquivar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Ramo dados
+        run: |
+          git clone --depth 1 --branch dados "https://github.com/${{ github.repository }}.git" estado || exit 0
+
+      - name: Fechar meses anteriores
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          [ -d estado/originais ] || exit 0
+          mes_atual=$(TZ=Europe/Lisbon date +%Y-%m)
+          mudou=0
+          for m in $(ls estado/originais | cut -c1-7 | sort -u); do
+            [[ "$m" < "$mes_atual" ]] || continue
+            tag="arquivo-$m"
+            if ! gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              mkdir -p "arq/$m"
+              cp estado/originais/$m-* "arq/$m/"
+              cp estado/dias/$m-*.json "arq/$m/" 2>/dev/null || true
+              cp "estado/dias/ids-$m.json" "arq/$m/" 2>/dev/null || true
+              tar -czf "evmag-fiabilidade-$m.tar.gz" -C arq "$m"
+              gh release create "$tag" "evmag-fiabilidade-$m.tar.gz" -R "$GITHUB_REPOSITORY" \
+                --title "Arquivo $m" \
+                --notes "Dados da ferramenta de fiabilidade do EVMag para $m: contadores diários por tomada e por posto (dias/*.json, com o dicionário ids-$m.json) e cópia diária comprimida do Ponto de Acesso Nacional publicado no portal Mobi.Data (originais/*.json.gz)."
+            fi
+            rm -f estado/originais/$m-*
+            mudou=1
+          done
+          if [ "$mudou" = 1 ]; then
+            cd estado
+            git config user.name "evmag-recolha"
+            git config user.email "evmag-recolha@users.noreply.github.com"
+            rm -rf .git && git init -q -b dados && git add -A
+            git commit -q -m "Arquivo mensal: originais de meses fechados retirados"
+            git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" dados
+          fi

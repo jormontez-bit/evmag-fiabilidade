@@ -21,6 +21,12 @@ Recolhe de 30 em 30 minutos o estado de todas as tomadas públicas de carregamen
 - Fiabilidade de um posto a 30 dias: parte das verificações em que as tomadas estavam avariadas, sem contar as verificações com estado desconhecido (`unknown`).
 - Posto parado: todas as tomadas avariadas.
 
+## Armazenamento
+
+- Ramo `dados` (sempre um só commit): `estado.json` (estado atual de cada tomada e posto), `serie.json` (totais nacionais de cada leitura), `dias/AAAA-MM-DD.json` (contadores do dia, últimos 40 dias), `dias/ids-AAAA-MM.json` (dicionário mensal de códigos de tomadas e postos), `originais/AAAA-MM-DD.json.gz` (cópia comprimida do ficheiro original, uma por dia, até o mês ser arquivado).
+- Contadores diários por tomada: `[leituras, avariada, sem informação, episódios]`. Por posto: `[leituras, com avaria, todo avariado, sem informação, episódios, minutos com avaria parcial, minutos parado]`.
+- `.github/workflows/arquivo.yml`: depois de cada recolha, fecha os meses anteriores num `evmag-fiabilidade-AAAA-MM.tar.gz` anexado à Release `arquivo-AAAA-MM` e retira os originais desse mês do ramo `dados`. As Releases não contam para o tamanho do repositório.
+
 ## Manutenção
 
 - Correr à mão: separador Actions, "Recolha Mobi.Data", "Run workflow".

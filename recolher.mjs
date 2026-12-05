@@ -10,10 +10,11 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 
 const FONTE = 'https://data.mobie.pt/data/nap.json';
 const DIAS_JANELA = 30;          // janela de fiabilidade mostrada ao leitor
-const DIAS_GUARDAR = 35;         // dias de histórico por tomada guardados no estado
+const DIAS_GUARDAR = 40;         // dias de histórico guardados no repositório (o resto vai para o arquivo mensal)
 const SERIE_PUBLICA_DIAS = 90;   // dias da série nacional publicada
 const RAIO_CONCELHO_KM = 5;      // raio para estimar o concelho de tomadas sem concelho
 
@@ -31,7 +32,7 @@ const DIR_SAIDA = args.saida || './site';
 const lerJSON = (f, def) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return def; } };
 const escrever = (f, obj) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(obj)); };
 const diaLisboa = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon' }).format(d);
-const slug = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const slug = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const pct = (a, b) => (b > 0 ? Math.round((a / b) * 1000) / 10 : null);
 const r5 = (x) => Math.round(x * 1e5) / 1e5;
 
@@ -57,37 +58,43 @@ function distKm(a, b, c, d) {
 
 // ---------- 1. ler a fonte ----------
 async function obterFonte() {
-  if (args.ficheiro) return lerJSON(args.ficheiro);
+  if (args.ficheiro) { const texto = fs.readFileSync(args.ficheiro, 'utf8'); return { j: JSON.parse(texto), texto }; }
   let ultimoErro;
   for (let i = 0; i < 3; i++) {
     try {
       const r = await fetch(FONTE, { headers: { 'User-Agent': 'EVMag-fiabilidade/1.0 (+https://evmag.pt)' } });
       if (!r.ok) throw new Error('HTTP ' + r.status);
-      const j = await r.json();
+      const texto = await r.text();
+      const j = JSON.parse(texto);
       if (!Array.isArray(j.rows) || j.rows.length < 1000) throw new Error('resposta incompleta: ' + (j.rows || []).length + ' linhas');
-      return j;
+      return { j, texto };
     } catch (e) { ultimoErro = e; await new Promise((res) => setTimeout(res, 15000)); }
   }
   throw ultimoErro;
 }
 
-const fonte = await obterFonte();
+const { j: fonte, texto: textoFonte } = await obterFonte();
 const agora = args.agora ? new Date(args.agora) : new Date();
 const geradoEm = fonte.generatedAt || agora.toISOString();
 const hoje = diaLisboa(new Date(geradoEm));
+const mes = hoje.slice(0, 7);
 
 // ---------- 2. estado anterior ----------
-const VERSAO = 2; // mudar quando a chave das tomadas mudar: o histórico recomeça
+const VERSAO = 3; // mudar quando o formato do histórico mudar: o histórico recomeça
 const fEstado = path.join(DIR_ESTADO, 'estado.json');
 let estado = lerJSON(fEstado, null);
 if (!estado || estado.v !== VERSAO) {
-  estado = { v: VERSAO, primeiraLeitura: null, ultimaGeracao: null, tomadas: {} };
-  fs.rmSync(path.join(DIR_ESTADO, 'dias'), { recursive: true, force: true });
+  estado = { v: VERSAO, primeiraLeitura: null, ultimaGeracao: null, tomadas: {}, postos: {} };
+  for (const d of ['dias', 'originais']) fs.rmSync(path.join(DIR_ESTADO, d), { recursive: true, force: true });
   fs.rmSync(path.join(DIR_ESTADO, 'serie.json'), { force: true });
 }
-fs.mkdirSync(path.join(DIR_ESTADO, 'dias'), { recursive: true });
+for (const d of ['dias', 'originais']) fs.mkdirSync(path.join(DIR_ESTADO, d), { recursive: true });
 const leituraRepetida = estado.ultimaGeracao === geradoEm;
 if (!estado.primeiraLeitura) estado.primeiraLeitura = geradoEm;
+// minutos que esta leitura representa (intervalo desde a anterior, entre 0 e 60; 30 na primeira)
+const minutosLeitura = estado.ultimaGeracao
+  ? Math.max(0, Math.min(60, Math.round((new Date(geradoEm) - new Date(estado.ultimaGeracao)) / 60000)))
+  : 30;
 
 // ---------- 3. normalizar linhas ----------
 // Cada linha da fonte é uma tomada. O painel oficial conta códigos de tomada distintos e
@@ -135,60 +142,137 @@ for (const x of tomadas) {
   else qualidade.semLocalizacaoValida++;
 }
 
-// ---------- 4. atualizar estado (desde quando cada tomada está como está) ----------
+// ---------- 4. postos e estado de cada um ----------
+const postos = new Map();
+for (const x of tomadas) {
+  let p = postos.get(x.p);
+  if (!p) {
+    p = { id: x.p, o: x.o, m: x.m, z: x.z, lat: x.lat, lng: x.lng, coordOK: x.coordOK, est: x.est, tom: [] };
+    postos.set(x.p, p);
+  }
+  p.tom.push(x);
+}
+// O = sem avarias, P = parcialmente avariado, X = todas as tomadas avariadas, U = sem informação
+function estadoPosto(p) {
+  if (p.tom.every((x) => !conhecida(x.cod))) return 'U';
+  const av = p.tom.filter((x) => avariada(x.cod)).length;
+  if (av === 0) return 'O';
+  return av === p.tom.length ? 'X' : 'P';
+}
+
+// ---------- 5. estado (desde quando) e episódios ----------
+const antes = new Set(Object.keys(estado.tomadas));
+let novas = 0;
 const novoEstado = {};
 for (const x of tomadas) {
   const ant = estado.tomadas[x.chave];
   let desde;
   if (ant && ant[0] === x.cod) desde = ant[1];
   else if (ant) desde = geradoEm;                          // mudou de estado nesta leitura
-  else desde = estado.ultimaGeracao ? geradoEm : null;     // tomada nova (null = antes do início do histórico)
+  else { desde = estado.ultimaGeracao ? geradoEm : null; novas++; } // nova (null = antes do início do histórico)
+  // episódio de avaria: passou de um estado conhecido sem avaria para avariada
+  x.ep = ant && conhecida(ant[0]) && !avariada(ant[0]) && avariada(x.cod) ? 1 : 0;
   novoEstado[x.chave] = [x.cod, desde];
   x.desde = desde;
+  antes.delete(x.chave);
 }
+const desaparecidas = antes.size;
+const totalAnterior = Object.keys(estado.tomadas).length;
 estado.tomadas = novoEstado;
+const novoEstadoPostos = {};
+for (const p of postos.values()) {
+  p.est0 = estadoPosto(p);
+  const ant = estado.postos[p.id];
+  p.ep = ant && (ant === 'O') && (p.est0 === 'P' || p.est0 === 'X') ? 1 : 0;
+  novoEstadoPostos[p.id] = p.est0;
+}
+estado.postos = novoEstadoPostos;
 
-// ---------- 5. acumular o dia (por tomada) ----------
-const fDia = path.join(DIR_ESTADO, 'dias', hoje + '.json');
-const dia = lerJSON(fDia, { dia: hoje, leituras: 0, t: {} });
+// ---------- 6. acumular o dia ----------
+// Os códigos das tomadas e dos postos ficam num dicionário mensal (dias/ids-AAAA-MM.json);
+// o ficheiro de cada dia guarda só números, pela ordem do dicionário.
+const dirDias = path.join(DIR_ESTADO, 'dias');
+const fIds = (m) => path.join(dirDias, 'ids-' + m + '.json');
+const dic = lerJSON(fIds(mes), { t: [], p: [] });
+const idxT = new Map(dic.t.map((k, i) => [k, i]));
+const idxP = new Map(dic.p.map((k, i) => [k, i]));
+for (const x of tomadas) if (!idxT.has(x.chave)) { idxT.set(x.chave, dic.t.length); dic.t.push(x.chave); }
+for (const p of postos.values()) if (!idxP.has(p.id)) { idxP.set(p.id, dic.p.length); dic.p.push(p.id); }
+
+const fDia = path.join(dirDias, hoje + '.json');
+const dia = lerJSON(fDia, { dia: hoje, leituras: 0, minutos: 0, t: [], p: [] });
 const serie = lerJSON(path.join(DIR_ESTADO, 'serie.json'), []);
 const nac = { tomadas: tomadas.length, D: 0, C: 0, A: 0, I: 0, B: 0, U: 0 };
 for (const x of tomadas) nac[x.cod]++;
 
 if (!leituraRepetida) {
+  // cópia comprimida do ficheiro original, uma por dia (primeira leitura do dia)
+  if (dia.leituras === 0) fs.writeFileSync(path.join(DIR_ESTADO, 'originais', hoje + '.json.gz'), zlib.gzipSync(textoFonte, { level: 9 }));
   dia.leituras++;
+  dia.minutos += minutosLeitura;
   for (const x of tomadas) {
-    const v = dia.t[x.chave] || (dia.t[x.chave] = [0, 0, 0]); // [leituras, avariada, desconhecida]
+    const i = idxT.get(x.chave);
+    const v = dia.t[i] || (dia.t[i] = [0, 0, 0, 0]); // [leituras, avariada, sem informação, episódios]
+    v[0]++; if (avariada(x.cod)) v[1]++; if (!conhecida(x.cod)) v[2]++; v[3] += x.ep;
+  }
+  for (const p of postos.values()) {
+    const i = idxP.get(p.id);
+    // [leituras, com avaria, todo avariado, sem informação, episódios, minutos parcial, minutos parado]
+    const v = dia.p[i] || (dia.p[i] = [0, 0, 0, 0, 0, 0, 0]);
     v[0]++;
-    if (avariada(x.cod)) v[1]++;
-    if (!conhecida(x.cod)) v[2]++;
+    if (p.est0 === 'P' || p.est0 === 'X') v[1]++;
+    if (p.est0 === 'X') { v[2]++; v[6] += minutosLeitura; }
+    if (p.est0 === 'P') v[5] += minutosLeitura;
+    if (p.est0 === 'U') v[3]++;
+    v[4] += p.ep;
   }
   serie.push([geradoEm, nac.tomadas, nac.D, nac.C, nac.A + nac.I, nac.U, nac.B]);
+  for (let i = 0; i < dia.t.length; i++) if (dia.t[i] === undefined) dia.t[i] = null;
+  for (let i = 0; i < dia.p.length; i++) if (dia.p[i] === undefined) dia.p[i] = null;
+  escrever(fIds(mes), dic);
   escrever(fDia, dia);
   escrever(path.join(DIR_ESTADO, 'serie.json'), serie);
 }
 estado.ultimaGeracao = geradoEm;
 escrever(fEstado, estado);
 
-// apagar dias antigos do histórico por tomada
-const dirDias = path.join(DIR_ESTADO, 'dias');
-const ficheirosDias = fs.readdirSync(dirDias).filter((f) => f.endsWith('.json')).sort();
+// apagar dias antigos e dicionários sem dias
 const limiteGuardar = diaLisboa(new Date(new Date(geradoEm).getTime() - DIAS_GUARDAR * 864e5));
-for (const f of ficheirosDias) if (f.slice(0, 10) < limiteGuardar) fs.unlinkSync(path.join(dirDias, f));
+for (const f of fs.readdirSync(dirDias)) if (/^\d{4}-\d{2}-\d{2}\.json$/.test(f) && f.slice(0, 10) < limiteGuardar) fs.unlinkSync(path.join(dirDias, f));
+const mesesComDias = new Set(fs.readdirSync(dirDias).filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f)).map((f) => f.slice(0, 7)));
+for (const f of fs.readdirSync(dirDias)) { const m = f.match(/^ids-(\d{4}-\d{2})\.json$/); if (m && !mesesComDias.has(m[1]) && m[1] !== mes) fs.unlinkSync(path.join(dirDias, f)); }
 
-// ---------- 6. somar a janela de 30 dias ----------
-const limiteJanela = diaLisboa(new Date(new Date(geradoEm).getTime() - (DIAS_JANELA - 1) * 864e5));
-const diasJanela = fs.readdirSync(dirDias).filter((f) => f.endsWith('.json') && f.slice(0, 10) >= limiteJanela).sort();
-const janela = {}; // chave -> [leituras, avariada, desconhecida]
-let leiturasJanela = 0;
-for (const f of diasJanela) {
-  const d = lerJSON(path.join(dirDias, f), { leituras: 0, t: {} });
-  leiturasJanela += d.leituras;
-  for (const [k, v] of Object.entries(d.t)) {
-    const a = janela[k] || (janela[k] = [0, 0, 0]);
-    a[0] += v[0]; a[1] += v[1]; a[2] += v[2];
-  }
-}
+// ---------- 7. somar a janela de 30 dias ----------
+const diasCalendario = [];
+for (let i = DIAS_JANELA - 1; i >= 0; i--) diasCalendario.push(diaLisboa(new Date(new Date(geradoEm).getTime() - i * 864e5)));
+const janela = {};   // chave da tomada -> [leituras, avariada, sem informação, episódios]
+const janelaP = {};  // posto -> [leituras, com avaria, todo avariado, sem informação, episódios, min parcial, min parado]
+const faixa = {};    // posto -> códigos diários (o, p, x, u, -)
+let leiturasJanela = 0, diasNaJanela = 0;
+const cacheDic = {};
+diasCalendario.forEach((d, iDia) => {
+  const f = path.join(dirDias, d + '.json');
+  if (!fs.existsSync(f)) return;
+  const dd = lerJSON(f, null); if (!dd || !dd.leituras) return;
+  diasNaJanela++; leiturasJanela += dd.leituras;
+  const di = cacheDic[d.slice(0, 7)] || (cacheDic[d.slice(0, 7)] = lerJSON(fIds(d.slice(0, 7)), { t: [], p: [] }));
+  dd.t.forEach((v, i) => {
+    if (!v) return; const k = di.t[i]; if (!k) return;
+    const a = janela[k] || (janela[k] = [0, 0, 0, 0]);
+    a[0] += v[0]; a[1] += v[1]; a[2] += v[2]; a[3] += v[3];
+  });
+  dd.p.forEach((v, i) => {
+    if (!v) return; const k = di.p[i]; if (!k) return;
+    const a = janelaP[k] || (janelaP[k] = [0, 0, 0, 0, 0, 0, 0]);
+    for (let n = 0; n < 7; n++) a[n] += v[n];
+    const s = faixa[k] || (faixa[k] = new Array(DIAS_JANELA).fill('-'));
+    const conhecidas = v[0] - v[3];
+    s[iDia] = conhecidas <= 0 ? 'u' : v[2] / conhecidas >= 0.5 ? 'x' : v[1] > 0 ? 'p' : 'o';
+  });
+});
+
+const qualidadeCodigos = { tomadasNovas: estado.primeiraLeitura === geradoEm ? 0 : novas, tomadasDesaparecidas: desaparecidas };
+if (totalAnterior > 0 && (desaparecidas / totalAnterior > 0.03)) qualidadeCodigos.alerta = 'Mais de 3% das tomadas mudaram de código desde a leitura anterior: o histórico dessas tomadas recomeça.';
 
 // agregador genérico: agora + janela
 function novoAgg() { return { t: 0, a: 0, u: 0, jl: 0, ja: 0, ju: 0 }; }
@@ -203,18 +287,25 @@ function fecharAgg(g) {
     pctAgora: pct(g.a, g.t),
     pct30: pct(g.ja, g.jl),
     semInfo30: pct(g.ju, g.jl),
+    // cobertura: parte das tomadas (ou das verificações) com estado comunicado pelo operador
+    cobertura: pct(g.t - g.u, g.t),
+    cobertura30: pct(g.jl - g.ju, g.jl),
   };
 }
 
-// ---------- 7. postos ----------
-const postos = new Map();
-for (const x of tomadas) {
-  let p = postos.get(x.p);
-  if (!p) {
-    p = { id: x.p, o: x.o, m: x.m, z: x.z, lat: x.lat, lng: x.lng, coordOK: x.coordOK, est: x.est, tom: [] };
-    postos.set(x.p, p);
+function fiabPosto(id, g) {
+  const v = janelaP[id];
+  const f = { leituras: g.jl, pct30: pct(g.ja, g.jl - g.ju), semInfo30: pct(g.ju, g.jl) };
+  if (v) {
+    const conhecidas = v[0] - v[3];
+    f.disp30 = conhecidas > 0 ? pct(conhecidas - v[2], conhecidas) : null; // posto utilizável (pelo menos uma tomada sem avaria)
+    f.episodios = v[4];
+    f.horasParado = Math.round(v[6] / 6) / 10;   // estimadas
+    f.horasParcial = Math.round(v[5] / 6) / 10;  // estimadas
+    f.leiturasPosto = v[0];
   }
-  p.tom.push(x);
+  if (faixa[id]) f.faixa = faixa[id].join('');
+  return f;
 }
 function resumoPosto(p) {
   const g = novoAgg(); for (const x of p.tom) somar(g, x);
@@ -235,7 +326,7 @@ function resumoPosto(p) {
       const j = janela[x.chave];
       return [x.t, x.tipo, x.kw, x.cod, x.desde, j ? pct(j[1], j[0] - j[2]) : null, j ? j[0] : 0];
     }),
-    f: { leituras: g.jl, pct30: pct(g.ja, g.jl - g.ju), semInfo30: pct(g.ju, g.jl) },
+    f: fiabPosto(p.id, g),
     parado: todasAvariadas || undefined,
     paradoDesde: paradoDesde || undefined,
     paradoDesdeInicio: paradoDesdeInicio || undefined,
@@ -277,7 +368,7 @@ for (const [nome, lista] of porConcelho) {
   listaConcelhos.push({ n: nome, s, z, lat, lng, p: lista.length, pp: nParados, ...compacto(fecharAgg(g)), t2: g2.t, c2: gc.t });
 }
 listaConcelhos.sort((a, b) => a.n.localeCompare(b.n, 'pt'));
-function compacto(f) { return { t: f.tomadas, a: f.avariadas, u: f.semInfo, pa: f.pctAgora, p30: f.pct30 }; }
+function compacto(f) { return { t: f.tomadas, a: f.avariadas, u: f.semInfo, pa: f.pctAgora, p30: f.pct30, c: f.cobertura, c30: f.cobertura30 }; }
 
 // nacional, por tipo de tomada, por operador
 const gN = novoAgg(), gT2 = novoAgg(), gC2 = novoAgg();
@@ -294,11 +385,11 @@ const operadores = [...gOp].map(([n, g]) => ({ n, ...compacto(fecharAgg(g)) })).
 let postosParados = 0; for (const p of postos.values()) if (resumoPosto(p).parado) postosParados++;
 parados.sort((a, b) => (a.desde || '').localeCompare(b.desde || ''));
 
-const diasComDados = fs.readdirSync(dirDias).filter((f) => f.endsWith('.json')).length;
+const diasComDados = fs.readdirSync(dirDias).filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f)).length;
 const resumo = {
   fonte: 'Ponto de Acesso Nacional, publicado no portal Mobi.Data (data.mobie.pt)',
   atualizado: geradoEm,
-  historico: { desde: estado.primeiraLeitura, diasNaJanela: diasJanela.length, leiturasNaJanela: leiturasJanela, diasGuardados: diasComDados, janelaDias: DIAS_JANELA },
+  historico: { desde: estado.primeiraLeitura, diasNaJanela, leiturasNaJanela: leiturasJanela, diasGuardados: diasComDados, janelaDias: DIAS_JANELA, leiturasHoje: dia.leituras, leiturasPrevistasDia: 48 },
   nacional: {
     postos: postos.size, postosParados,
     disponiveis: nac.D, aCarregar: nac.C, bloqueadas: nac.B,
@@ -309,7 +400,7 @@ const resumo = {
   operadores,
   concelhos: listaConcelhos,
   paradosHaMaisTempo: parados.slice(0, 30),
-  qualidade,
+  qualidade: { ...qualidade, ...qualidadeCodigos },
 };
 escrever(path.join(DIR_SAIDA, 'resumo.json'), resumo);
 
@@ -324,5 +415,5 @@ fs.writeFileSync(path.join(DIR_SAIDA, 'index.html'),
 console.log(JSON.stringify({
   geradoEm, repetida: leituraRepetida, tomadas: tomadas.length, postos: postos.size,
   concelhos: listaConcelhos.length, avariadasAgora: nac.A + nac.I, semInfo: nac.U,
-  diasNaJanela: diasJanela.length, qualidade,
+  diasNaJanela, qualidade: resumo.qualidade, kbDia: Math.round(fs.statSync(fDia).size / 1024),
 }));
