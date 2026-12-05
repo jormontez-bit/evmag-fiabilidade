@@ -44,6 +44,11 @@
       cols.map(function (c) { return typeof c === 'string' ? '<th' + (c === '#' ? ' class="evf-rank"' : '') + '>' + esc(c) + '</th>' : '<th class="' + c.c + '">' + esc(c.t) + '</th>'; }).join('') +
       '</tr></thead><tbody>' + linhas + '</tbody></table></div></div>' + (nota ? '<div class="evf-sub evf-nota">' + esc(nota) + '</div>' : '');
   }
+  function nomeOp(t) {
+    t = String(t || '');
+    if (t.length > 4 && t === t.toUpperCase() && /[A-Z]/.test(t)) return t.toLowerCase().replace(/(^|[\s\-\/])([a-zà-ú])/g, function (m, a, b) { return a + b.toUpperCase(); });
+    return t;
+  }
   function nome(principal, sub, html) { return '<div class="evf-nm">' + (html ? principal : esc(principal)) + '</div>' + (sub ? '<div class="evf-nm-s">' + sub + '</div>' : ''); }
   function nivel(v, ref) { if (v == null || ref == null) return ''; if (v <= ref * 0.85) return 'b'; if (v < ref * 1.3) return 'm'; return 'a'; }
   function barra(v, max, ref) {
@@ -65,6 +70,8 @@
       '#evf .evf-t2{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}',
       '#evf .evf-t2 th{background:#F8FAFC;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);padding:10px 12px;border-bottom:1px solid var(--bd);white-space:nowrap}',
       '#evf .evf-t2 td{padding:11px 12px;border-bottom:1px solid #EEF2F6;vertical-align:middle}',
+      '#evf .evf-t2 th,#evf .evf-t2 td{border-left:0 !important;border-right:0 !important;border-top:0 !important}',
+      '#evf .evf-t2,#evf .evf-t2 tr{border:0 !important;margin:0}',
       '#evf .evf-t2 tbody tr:last-child td{border-bottom:0}',
       '#evf .evf-t2 tbody tr:hover td{background:#F8FAFC}',
       '#evf .evf-t2 .evf-rank{width:34px;text-align:center;color:#94A3B8;font-weight:700;font-variant-numeric:tabular-nums;padding-right:0}',
@@ -213,7 +220,7 @@
       fiab = '<div class="evf-fiab evf-sub">Histórico ainda curto para medir a fiabilidade.</div>';
     }
     return '<div class="evf-posto ' + cl + '" id="evf-p-' + esc(x.id) + '">' +
-      '<div class="evf-posto-top"><span class="evf-posto-nome">' + esc(x.o) + (x.esc ? ' · ' + esc(x.esc) : '') + (x.kw ? ' · até ' + n(Math.round(x.kw)) + ' kW' : '') + '</span>' +
+      '<div class="evf-posto-top"><span class="evf-posto-nome">' + esc(nomeOp(x.o)) + (x.esc ? ' · ' + esc(x.esc) : '') + (x.kw ? ' · até ' + n(Math.round(x.kw)) + ' kW' : '') + '</span>' +
       '<span class="evf-pill ' + cl + '">' + esc(pill) + '</span></div>' +
       '<div class="evf-toms">' + toms + '</div>' + fiab +
       '<div class="evf-links"><a href="https://www.google.com/maps/search/?api=1&query=' + x.lat + ',' + x.lng + '" target="_blank" rel="noopener">Abrir no Google Maps</a>' +
@@ -253,7 +260,7 @@
       o.n++; if (x.parado) o.pp++;
       x.tom.forEach(function (t) { o.t++; if (t[3] === 'A' || t[3] === 'I') o.a++; if (t[3] === 'U') o.u++; });
     });
-    var l = Object.keys(ops).map(function (k) { var o = ops[k]; o.nome = k; o.pa = o.t - o.u > 0 ? Math.round(o.a / o.t * 1000) / 10 : null; o.cob = o.t ? Math.round((o.t - o.u) / o.t * 1000) / 10 : null; return o; })
+    var l = Object.keys(ops).map(function (k) { var o = ops[k]; o.nome = nomeOp(k); o.pa = o.t - o.u > 0 ? Math.round(o.a / o.t * 1000) / 10 : null; o.cob = o.t ? Math.round((o.t - o.u) / o.t * 1000) / 10 : null; return o; })
       .sort(function (a, b) { return b.t - a.t; });
     var refN = R.nacional.pctAgora;
     var maxPa = Math.max.apply(null, l.map(function (o) { return o.pa || 0; }).concat([refN || 0, 1]));
@@ -292,7 +299,7 @@
       var cl = classe(x);
       var m = L.circleMarker([x.lat, x.lng], { radius: x.kw >= 50 ? 8 : 6, color: '#fff', weight: 1.5, fillColor: COR[cl], fillOpacity: 0.95 });
       var fi = x.f.leituras >= LEIT_MIN && x.f.pct30 != null ? '<br>Avariado em ' + p(x.f.pct30) + ' das verificações' : '';
-      m.bindPopup('<b>' + esc(x.o) + '</b>' + (x.kw ? ' · até ' + n(Math.round(x.kw)) + ' kW' : '') + '<br>' + x.tom.map(function (t) { return esc(t[1]) + ': ' + ESTADO[t[3]]; }).join('<br>') + fi);
+      m.bindPopup('<b>' + esc(nomeOp(x.o)) + '</b>' + (x.kw ? ' · até ' + n(Math.round(x.kw)) + ' kW' : '') + '<br>' + x.tom.map(function (t) { return esc(t[1]) + ': ' + ESTADO[t[3]]; }).join('<br>') + fi);
       m.on('click', function () { var c = $('evf-p-' + x.id); if (c) c.style.boxShadow = '0 0 0 3px #02B16955'; });
       m.addTo(camada); marcadores[x.id] = m; b.push([x.lat, x.lng]);
     });
@@ -331,7 +338,7 @@
         ['#', 'Operador', { t: temJanela ? 'Avariadas, ' + Math.min(30, R.historico.diasNaJanela) + ' dias' : 'Avariadas agora', c: 'n' }].concat(temJanela ? [{ t: 'Agora', c: 'n evf-opc' }] : []).concat([{ t: 'Estado comunicado', c: 'n' }]),
         opsAsc.map(function (o, i) {
           var cob = temJanela ? o.c30 : o.c;
-          return '<tr><td class="evf-rank">' + (i + 1) + '</td><td>' + nome(o.n, n(o.t) + ' tomadas') + '</td>' +
+          return '<tr><td class="evf-rank">' + (i + 1) + '</td><td>' + nome(nomeOp(o.n), n(o.t) + ' tomadas') + '</td>' +
             '<td class="n">' + barra(o[col], maxO, ref) + '</td>' +
             (temJanela ? '<td class="n evf-opc">' + p(o.pa) + '</td>' : '') +
             '<td class="n">' + cobPill(cob) + '</td></tr>';
@@ -350,7 +357,7 @@
       tabela(
         ['#', 'Posto', { t: 'Potência', c: 'n evf-opc' }, { t: 'Parado', c: 'n' }],
         R.paradosHaMaisTempo.slice(0, 15).map(function (x, i) {
-          return '<tr><td class="evf-rank">' + (i + 1) + '</td><td>' + nome(esc(x.o), '<a class="evf-c" data-c="' + esc(x.s) + '">' + esc(x.m) + '</a>' + (x.esc ? ' · ' + esc(x.esc) : ''), true) + '</td>' +
+          return '<tr><td class="evf-rank">' + (i + 1) + '</td><td>' + nome(esc(nomeOp(x.o)), '<a class="evf-c" data-c="' + esc(x.s) + '">' + esc(x.m) + '</a>' + (x.esc ? ' · ' + esc(x.esc) : ''), true) + '</td>' +
             '<td class="n evf-opc">' + (x.kw ? n(Math.round(x.kw)) + ' kW' : '') + '</td>' +
             '<td class="n"><span class="evf-pill mau">' + esc(textoParado(x.desde, x.desdeInicio).replace('Parado ', '')) + '</span></td></tr>';
         }).join(''));
