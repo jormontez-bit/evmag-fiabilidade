@@ -1,0 +1,27 @@
+# EVMag · Fiabilidade da rede de carregamento
+
+Recolhe de 30 em 30 minutos o estado de todas as tomadas públicas de carregamento em Portugal (Ponto de Acesso Nacional, publicado pela MOBI.E no portal Mobi.Data) e publica ficheiros JSON para a ferramenta do [EVMag](https://evmag.pt).
+
+## Como funciona
+
+- `recolher.mjs` lê `https://data.mobie.pt/data/nap.json`, atualiza o histórico de cada tomada e escreve os ficheiros públicos.
+- `.github/workflows/recolha.yml` corre o recolhedor de 30 em 30 minutos, guarda o histórico no ramo `dados` (sempre um só commit, para o repositório não crescer) e publica os ficheiros no GitHub Pages.
+- `ferramenta.html` é o bloco a colar numa página do WordPress (bloco HTML personalizado).
+
+## Ficheiros publicados
+
+- `resumo.json`: totais nacionais, Tipo 2 e CCS2, operadores, lista de concelhos, postos parados há mais tempo, qualidade dos dados.
+- `concelho/<slug>.json`: cada posto do concelho, com o estado de cada tomada, desde quando está nesse estado e a fiabilidade nos últimos 30 dias.
+- `serie.json`: totais nacionais de cada leitura dos últimos 90 dias.
+
+## Definições
+
+- Avariada: fora de serviço (`outOfOrder`) ou inoperacional (`inoperative`).
+- Sem informação (`unknown`): fica fora das percentagens.
+- Fiabilidade a 30 dias: parte das verificações em que a tomada estava avariada.
+- Posto parado: todas as tomadas avariadas.
+
+## Manutenção
+
+- Correr à mão: separador Actions, "Recolha Mobi.Data", "Run workflow".
+- O GitHub desliga tarefas agendadas em repositórios sem atividade durante 60 dias. Os envios do recolhedor para o ramo `dados` contam como atividade; se alguma vez aparecer o aviso, basta reativar no separador Actions.
