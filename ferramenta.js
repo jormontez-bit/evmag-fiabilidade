@@ -7,6 +7,20 @@
   if (!root || root.dataset.iniciado) return;
   root.dataset.iniciado = '1';
 
+  // cabeçalho com o nome da ferramenta (injetado aqui para não depender do bloco do WordPress)
+  if (!document.getElementById('evf-cab')) {
+    var cab = document.createElement('header'); cab.id = 'evf-cab';
+    cab.innerHTML = '<p class="evf-cab-e">Ferramenta EVMag</p><h2 class="evf-cab-t">Monitor dos Postos de Carregamento</h2>' +
+      '<p class="evf-cab-l">O estado de cada tomada da rede pública, verificado de 30 em 30 minutos, e a fiabilidade de cada posto nos últimos 30 dias.</p>';
+    root.insertBefore(cab, root.firstChild);
+    var stc = document.createElement('style'); stc.id = 'evf-css-cab';
+    stc.textContent = '#evf #evf-cab{border-left:5px solid #02B169;padding:2px 0 2px 16px;margin:0 0 18px}' +
+      '#evf .evf-cab-e{margin:0 0 4px;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#02B169}' +
+      '#evf .evf-cab-t{margin:0;font-family:Inter,system-ui,sans-serif;font-size:clamp(24px,4vw,32px);line-height:1.15;font-weight:800;letter-spacing:-.02em;color:#0F172A}' +
+      '#evf .evf-cab-l{margin:6px 0 0;font-size:15px;line-height:1.45;color:#475569;max-width:640px}';
+    document.head.appendChild(stc);
+  }
+
   // ---------- utilitários ----------
   var NF = new Intl.NumberFormat('de-DE');
   var NF1 = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
