@@ -119,8 +119,16 @@
       kpi(p(R.ccs2.pctAgora), 'das tomadas CCS2 avariadas') +
       kpi(n(N.postosParados), 'postos com todas as tomadas avariadas');
     var min = (Date.now() - new Date(R.atualizado).getTime()) / 60000;
-    $('evf-atual').textContent = 'Fonte: Ponto de Acesso Nacional (MOBI.E). Tratamento: EVMag. Última leitura ' + haQuanto(R.atualizado) + ', às ' + new Date(R.atualizado).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Lisbon' }) + '.';
-    if (min > 90) { $('evf-atraso').hidden = false; $('evf-atraso').textContent = 'Atenção: os dados não são atualizados ' + haQuanto(R.atualizado) + '. O estado dos postos pode ter mudado entretanto.'; }
+    var hora = function (iso) { return new Date(iso).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Lisbon' }); };
+    var minVer = R.verificadoEm ? (Date.now() - new Date(R.verificadoEm).getTime()) / 60000 : null;
+    $('evf-atual').textContent = 'Fonte: Ponto de Acesso Nacional (MOBI.E). Tratamento: EVMag. Dados publicados pelo portal às ' + hora(R.atualizado) + ' (' + haQuanto(R.atualizado) + ')' + (R.verificadoEm ? '; última verificação do EVMag às ' + hora(R.verificadoEm) : '') + '.';
+    if (min > 90) {
+      $('evf-atraso').hidden = false;
+      $('evf-atraso').textContent = (minVer != null && minVer <= 60)
+        // o EVMag continua a verificar, é o portal que não publica dados novos
+        ? 'O portal oficial não publica dados novos desde as ' + hora(R.atualizado) + ' (' + haQuanto(R.atualizado) + '). O EVMag verifica de 30 em 30 minutos; o estado dos postos mostrado é o da última publicação do portal e pode ter mudado entretanto.'
+        : 'Atenção: os dados não são atualizados ' + haQuanto(R.atualizado) + '. O estado dos postos pode ter mudado entretanto.';
+    }
     $('evf-hist').textContent = 'Dados atualizados ' + haQuanto(R.atualizado) + '. Histórico recolhido desde ' + dataCurta(R.historico.desde) + ' (' + R.historico.diasNaJanela + (R.historico.diasNaJanela === 1 ? ' dia' : ' dias') + ' na janela de 30).';
   }
   function kpi(v, t) { return '<div class="evf-kpi"><b>' + v + '</b><span>' + esc(t) + '</span></div>'; }

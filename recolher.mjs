@@ -482,7 +482,8 @@ parados.sort((a, b) => (a.desde || '').localeCompare(b.desde || ''));
 const diasComDados = fs.readdirSync(dirDias).filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f)).length;
 const resumo = {
   fonte: 'Ponto de Acesso Nacional, publicado no portal Mobi.Data (data.mobie.pt)',
-  atualizado: geradoEm,
+  atualizado: geradoEm,                       // hora do ficheiro do portal
+  verificadoEm: new Date().toISOString(),     // hora da verificação do EVMag (o portal faz pausas, sobretudo de madrugada)
   historico: { desde: estado.primeiraLeitura, diasNaJanela, leiturasNaJanela: leiturasJanela, diasGuardados: diasComDados, janelaDias: DIAS_JANELA, leiturasHoje: dia.leituras, leiturasPrevistasDia: 48 },
   nacional: {
     postos: postos.size, postosParados,
