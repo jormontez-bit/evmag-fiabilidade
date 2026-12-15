@@ -94,6 +94,9 @@ function montar(nap, T) {
   };
 }
 
+// código do planeador, servido junto com os dados (o WordPress altera JavaScript colado nas páginas)
+try { const fP = new URL('./planeador.js', import.meta.url); if (fs.existsSync(fP)) { fs.mkdirSync(DIR_SAIDA, { recursive: true }); fs.copyFileSync(fP, path.join(DIR_SAIDA, 'planeador.js')); } } catch {}
+
 // ---------- correr ----------
 try {
   let T = lerJSON(F_TARIFAS, null);

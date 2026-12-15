@@ -1,0 +1,335 @@
+/* EVMag · Planeador de viagem e mapa de preços de carregamento
+ * Corre em evmag.pt dentro de <div id="evmag-planeador"></div>.
+ * Dados: precos.json (GitHub Pages, recolhedor evmag-fiabilidade), carros da window.EVMAG_DB,
+ * percursos e moradas pelo intermediário /wp-json/evmag/v1/ (snippet WPCode 13506).
+ */
+(function () {
+  'use strict';
+  var ROOT = document.getElementById('evmag-planeador');
+  if (!ROOT || ROOT.dataset.ok) return;
+  ROOT.dataset.ok = '1';
+
+  var BASE = 'https://jormontez-bit.github.io/evmag-fiabilidade/';
+  var API = '/wp-json/evmag/v1/';
+  var LEAF = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/';
+  var G = '#02B169', Y = '#F2B233', R = '#E0365F', CINZA = '#8b98ad';
+  var MIN_SOC = 0.20, MAX_SOC = 0.80, DESVIO_KM = 3;
+  var FICHA = ['Tipo 2', 'CCS', 'CHAdeMO', 'Industrial', 'Outra'];
+  var EST = ['Disponível', 'A carregar', 'Avariada', 'Sem informação', 'Bloqueada'];
+
+  var eur = function (v) { return v.toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' }); };
+  var km = function (v) { return Math.round(v).toLocaleString('pt-PT') + ' km'; };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var nice = function (s) { return /^[A-Z0-9 \-]+$/.test(s) && s.length > 4 ? s.toLowerCase().replace(/(^|[ \-])\S/g, function (m) { return m.toUpperCase(); }) : s; };
+  var hm = function (min) { var h = Math.floor(min / 60), m = Math.round(min % 60); return h ? h + ' h ' + (m < 10 ? '0' : '') + m : m + ' min'; };
+  var num = function (el) { var t = String(el.value || '').trim().replace(',', '.'); if (t === '') return null; var v = parseFloat(t); return isFinite(v) ? v : null; };
+
+  /* ---------- estilos e estrutura ---------- */
+  var css = '' +
+    '#evmag-planeador,#evmag-planeador *{box-sizing:border-box}' +
+    '#evmag-planeador{font:16px/1.5 Inter,system-ui,sans-serif;color:#0F172A;--g:#02B169;margin:24px 0}' +
+    '#evmag-planeador .ep-wrap{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);border-radius:18px;overflow:hidden;background:#0F172A;box-shadow:0 10px 40px #0f172a33}' +
+    '@media(max-width:900px){#evmag-planeador .ep-wrap{grid-template-columns:minmax(0,1fr)}}' +
+    '#evmag-planeador .ep-side{padding:20px;color:#e8edf5;max-height:780px;overflow:auto}' +
+    '@media(max-width:900px){#evmag-planeador .ep-side{max-height:none}}' +
+    '#evmag-planeador .ep-lab{color:var(--g);font-weight:600;font-size:13px;margin:0 0 4px}' +
+    '#evmag-planeador h2.ep-t{font:800 28px/1.1 Montserrat,Inter,sans-serif;margin:0 0 6px;color:#fff}' +
+    '#evmag-planeador .ep-d{font-size:14px;color:#a9b6cb;margin:0 0 16px}' +
+    '#evmag-planeador label.ep-f{display:block;font-size:12px;color:#9fb0c8;margin:10px 0 4px}' +
+    '#evmag-planeador .ep-in{position:relative}' +
+    '#evmag-planeador input,#evmag-planeador select{width:100%;height:44px;border-radius:10px;border:1px solid #ffffff26;background:#ffffff0f;color:#fff;padding:0 12px;font-size:16px}' +
+    '#evmag-planeador input::placeholder{color:#7f8da5}' +
+    '#evmag-planeador .ep-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}' +
+    '#evmag-planeador .ep-sug{position:absolute;left:0;right:0;top:46px;z-index:1000;background:#fff;color:#0F172A;border-radius:10px;box-shadow:0 10px 30px #0006;overflow:hidden}' +
+    '#evmag-planeador .ep-sug button{display:block;width:100%;text-align:left;border:0;background:#fff;padding:10px 12px;font-size:15px;cursor:pointer;min-height:44px}' +
+    '#evmag-planeador .ep-sug button:hover{background:#eefaf4}' +
+    '#evmag-planeador .ep-loc{position:absolute;right:4px;top:4px;height:36px;border:0;border-radius:8px;background:#ffffff1a;color:#fff;padding:0 10px;font-size:13px;cursor:pointer}' +
+    '#evmag-planeador .ep-go{width:100%;height:50px;margin-top:16px;border:0;border-radius:12px;background:var(--g);color:#032514;font:800 17px Montserrat,Inter,sans-serif;cursor:pointer}' +
+    '#evmag-planeador .ep-go:disabled{opacity:.6;cursor:wait}' +
+    '#evmag-planeador .ep-note{font-size:12px;color:#8193ad;margin:8px 0 0}' +
+    '#evmag-planeador .ep-msg{margin-top:12px;padding:10px 12px;border-radius:10px;background:#E0365F22;color:#ffd0da;font-size:14px;display:none}' +
+    '#evmag-planeador .ep-map{min-height:560px;position:relative;background:#e9eef5}' +
+    '#evmag-planeador #ep-mapa{position:absolute;inset:0}' +
+    '@media(max-width:900px){#evmag-planeador .ep-map{min-height:0;height:62vh}}' +
+    '#evmag-planeador .ep-res{margin-top:18px}' +
+    '#evmag-planeador .ep-kpi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}' +
+    '#evmag-planeador .ep-kpi div{background:#ffffff12;border-radius:12px;padding:10px 12px}' +
+    '#evmag-planeador .ep-kpi b{display:block;font:800 22px/1.1 Montserrat,Inter,sans-serif;color:#fff}' +
+    '#evmag-planeador .ep-kpi .ep-c{background:var(--g)}#evmag-planeador .ep-kpi .ep-c b,#evmag-planeador .ep-kpi .ep-c span{color:#032514}' +
+    '#evmag-planeador .ep-kpi span{font-size:13px;color:#a9b6cb}' +
+    '#evmag-planeador ol.ep-st{list-style:none;margin:14px 0 0;padding:0}' +
+    '#evmag-planeador ol.ep-st li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;padding:10px 0;border-top:1px solid #ffffff1a;cursor:pointer}' +
+    '#evmag-planeador .ep-n{width:28px;height:28px;border-radius:50%;background:#fff;color:#0F172A;display:grid;place-items:center;font:800 13px Montserrat,Inter,sans-serif}' +
+    '#evmag-planeador ol.ep-st b{color:#fff}#evmag-planeador ol.ep-st small{display:block;color:#a9b6cb;font-size:13px}' +
+    '#evmag-planeador .ep-p{font:800 16px Montserrat,Inter,sans-serif;color:#fff;text-align:right}' +
+    '#evmag-planeador .ep-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}' +
+    '#evmag-planeador .ep-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid #ffffff33;background:transparent;color:#fff;font-weight:600;font-size:14px;text-decoration:none;cursor:pointer}' +
+    '#evmag-planeador .ep-btn.ep-pri{background:var(--g);border-color:var(--g);color:#032514}' +
+    '#evmag-planeador .ep-pop b{font:800 15px Montserrat,Inter,sans-serif}#evmag-planeador .ep-pop{font-size:13px;line-height:1.4}' +
+    '#evmag-planeador .ep-leg{position:absolute;left:10px;bottom:24px;z-index:500;background:#ffffffee;border-radius:10px;padding:6px 10px;font-size:12px;display:flex;gap:10px}' +
+    '#evmag-planeador .ep-leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}' +
+    '#evmag-planeador .ep-met{font-size:13px;color:#5b6678;margin-top:14px;max-width:80ch}' +
+    '#evmag-planeador .leaflet-container{font:inherit}';
+  var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  var lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = LEAF + 'leaflet.min.css'; document.head.appendChild(lk);
+
+  ROOT.innerHTML = '' +
+    '<div class="ep-wrap"><div class="ep-side">' +
+    '<p class="ep-lab">Ferramenta EVMag</p><h2 class="ep-t">Planeador de viagem</h2>' +
+    '<p class="ep-d">Diz de onde partes, para onde vais e com que carro. O planeador escolhe onde carregar, sempre no posto mais barato que serve, e diz quanto pagas.</p>' +
+    '<label class="ep-f" for="ep-a">Partida</label><div class="ep-in"><input id="ep-a" autocomplete="off" placeholder="Localidade ou morada"><button class="ep-loc" id="ep-eu" type="button">◎ Onde estou</button><div class="ep-sug" id="ep-sa" hidden></div></div>' +
+    '<label class="ep-f" for="ep-b">Destino</label><div class="ep-in"><input id="ep-b" autocomplete="off" placeholder="Localidade ou morada"><div class="ep-sug" id="ep-sb" hidden></div></div>' +
+    '<label class="ep-f" for="ep-car">Carro</label><input id="ep-car" list="ep-cars" placeholder="Escreve a marca ou o modelo" autocomplete="off"><datalist id="ep-cars"></datalist>' +
+    '<div class="ep-row"><div><label class="ep-f" for="ep-wltp">Autonomia WLTP</label><input id="ep-wltp" inputmode="numeric" placeholder="km"></div>' +
+    '<div><label class="ep-f" for="ep-bat">Bateria (kWh)</label><input id="ep-bat" inputmode="decimal" placeholder="kWh"></div>' +
+    '<div><label class="ep-f" for="ep-dc">Carga DC (kW)</label><input id="ep-dc" inputmode="numeric" placeholder="kW"></div></div>' +
+    '<div class="ep-row"><div><label class="ep-f" for="ep-soc">Bateria à partida</label><input id="ep-soc" inputmode="numeric" value="90"></div>' +
+    '<div><label class="ep-f" for="ep-fat">% do WLTP</label><input id="ep-fat" inputmode="numeric" value="80"></div>' +
+    '<div><label class="ep-f" for="ep-ceme">Comercializador</label><input id="ep-ceme" inputmode="decimal" placeholder="€/kWh"></div></div>' +
+    '<p class="ep-note" id="ep-real">Autonomia real considerada: escolhe o carro.</p>' +
+    '<button class="ep-go" id="ep-go" type="button">Planear viagem</button>' +
+    '<div class="ep-msg" id="ep-msg" role="status"></div>' +
+    '<div class="ep-res" id="ep-res"></div>' +
+    '</div><div class="ep-map"><div id="ep-mapa"></div><div class="ep-leg"><span><i style="background:' + G + '"></i>Mais barato</span><span><i style="background:' + Y + '"></i>Intermédio</span><span><i style="background:' + R + '"></i>Mais caro</span></div></div></div>' +
+    '<p class="ep-met" id="ep-met"></p>';
+
+  var $ = function (id) { return document.getElementById(id); };
+  function msg(t) { var m = $('ep-msg'); m.textContent = t || ''; m.style.display = t ? 'block' : 'none'; }
+
+  /* ---------- carregar Leaflet, preços e carros ---------- */
+  function script(src) { return new Promise(function (ok, ko) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ko; document.head.appendChild(s); }); }
+  var D = null, CARROS = [], mapa, camPostos, camRota, rotaAtual = null, A = null, B = null;
+
+  function carros() {
+    var db = window.EVMAG_DB; var l = db ? (Array.isArray(db) ? db : (db.carros || [])) : [];
+    return l.filter(function (c) { return c && c.name && c.range; });
+  }
+  function esperarCarros(n) {
+    CARROS = carros();
+    if (CARROS.length || n > 25) {
+      $('ep-cars').innerHTML = CARROS.map(function (c) { return '<option value="' + esc(c.name) + '">'; }).join('');
+      return;
+    }
+    setTimeout(function () { esperarCarros(n + 1); }, 200);
+  }
+
+  Promise.all([script(LEAF + 'leaflet.min.js'), fetch(BASE + 'precos.json?t=' + Math.floor(Date.now() / 600000)).then(function (r) { return r.json(); })])
+    .then(function (res) { D = res[1]; iniciar(); })
+    .catch(function () { msg('Não foi possível carregar o mapa ou os preços. Recarrega a página.'); });
+  esperarCarros(0);
+
+  /* ---------- preços ---------- */
+  function ivaDe(p) { return p[1] < -24 ? 0.16 : p[0] < 33.6 ? 0.22 : 0.23; }
+  function cls(t) { if (!t[4] || (t[0] === 0 && t[1] === 0 && t[2] === 0)) return 'sem'; return (t[0] >= 0.30 && t[1] === 0 && t[2] === 0) ? 'tudo' : 'opc'; }
+  function ceme() { var v = num($('ep-ceme')); if (v == null || v < 0) return null; if (v >= 1.5) v = v / 100; return v; }
+  // custo de E kWh numa tomada; pw = potência média da carga (kW)
+  function custo(p, tm, E, pw) {
+    var t = D.tar[tm[2]], c = cls(t); if (c === 'sem') return null;
+    var min = E / pw * 60, ce = ceme();
+    var base = t[0] * E + t[1] * min + t[2] + (c === 'opc' && ce != null ? ce * E : 0);
+    var tx = ivaDe(p);
+    return { c: c, min: min, tot: base * (1 + tx), tx: tx, ok: c === 'tudo' || ce != null, t: t };
+  }
+  function dcCarro() { return num($('ep-dc')) || 100; }
+  function pmed(tm) { var kw = tm[1] > 0 && tm[1] <= 1000 ? tm[1] : 50; return Math.min(kw, dcCarro()) * 0.75; }
+  // melhor tomada DC (CCS) não avariada de um posto, para E kWh
+  function melhorDC(p, E) {
+    var b = null;
+    p[5].forEach(function (tm) {
+      if (tm[0] !== 1 || tm[3] === 2) return;
+      var kw = tm[1] > 0 && tm[1] <= 1000 ? tm[1] : 50; if (kw < 50) return;
+      var r = custo(p, tm, E, pmed(tm)); if (!r) return;
+      r.tm = tm; r.kw = kw;
+      if (!b || (r.ok && !b.ok) || (r.ok === b.ok && r.tot < b.tot)) b = r;
+    });
+    return b;
+  }
+
+  /* ---------- mapa ---------- */
+  function iniciar() {
+    mapa = L.map('ep-mapa', { preferCanvas: true, zoomControl: true }).setView([39.6, -8.2], 7);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© colaboradores do <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Percursos © <a href="https://openrouteservice.org">openrouteservice.org</a> by HeiGIT' }).addTo(mapa);
+    camPostos = L.layerGroup().addTo(mapa); camRota = L.layerGroup().addTo(mapa);
+    var rnd = L.canvas({ padding: 0.3 });
+    D.p.forEach(function (p) {
+      if (!p[5].some(function (t) { return t[0] === 1; })) return; // só postos com CCS
+      var m = L.circleMarker([p[0], p[1]], { renderer: rnd, radius: 5, weight: 1, color: '#fff', fillColor: CINZA, fillOpacity: 0.9 });
+      m.p = p; m.on('click', function () { m.bindPopup(popup(p)).openPopup(); });
+      camPostos.addLayer(m);
+    });
+    mapa.on('moveend', colorir); colorir();
+    var dt = function (s) { return s ? new Date(s).toLocaleString('pt-PT', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '?'; };
+    $('ep-met').innerHTML = 'Preços da rede MOBI.E publicados a ' + esc(dt(D.pub)) + '; estado das tomadas de ' + esc(dt(D.nap)) + '. O mapa mostra os postos com tomada CCS, com a cor do custo de uma carga de 30 kWh em relação aos postos visíveis. Aos preços do ficheiro oficial é somado o IVA (23% no Continente, 22% na Madeira, 16% nos Açores), porque a comparação com os preços que os operadores publicam indica que vêm sem IVA: <strong>a confirmar com a MOBI.E</strong>. Nos postos que só cobram a tarifa do operador, a energia do comercializador só entra se a indicares (sem IVA). O planeador evita tomadas avariadas, carrega até 80% e chega a cada posto com pelo menos 20%. Consumo real estimado a partir da autonomia WLTP: é uma estimativa, que muda com a velocidade, o frio e o relevo.';
+  }
+  function colorir() {
+    var b = mapa.getBounds().pad(0.05), vis = [];
+    camPostos.eachLayer(function (m) { if (b.contains(m.getLatLng())) { var r = melhorDC(m.p, 30); m.r = r; if (r && r.ok) vis.push(r.tot); } });
+    vis.sort(function (a, c) { return a - c; });
+    var q1 = vis[Math.floor(vis.length / 3)], q2 = vis[Math.floor(vis.length * 2 / 3)];
+    camPostos.eachLayer(function (m) {
+      if (!b.contains(m.getLatLng())) return;
+      var r = m.r, col = !r || !r.ok || vis.length < 3 ? CINZA : r.tot <= q1 ? G : r.tot <= q2 ? Y : R;
+      m.setStyle({ fillColor: col, radius: mapa.getZoom() >= 11 ? 7 : 5 });
+    });
+  }
+  function popup(p) {
+    var linhas = p[5].map(function (tm) {
+      var kw = tm[1] > 0 && tm[1] <= 1000 ? tm[1].toLocaleString('pt-PT') + ' kW' : 'potência ?';
+      var r = custo(p, tm, 30, tm[0] === 1 || tm[0] === 2 ? pmed(tm) : Math.min(tm[1] || 22, 11));
+      return '<div>' + FICHA[tm[0]] + ' · ' + kw + ' · ' + EST[tm[3]] + '<br><b>' + (r ? eur(r.tot) + (r.ok ? '' : ' + comercializador') : 'sem preço') + '</b> por 30 kWh</div>';
+    }).join('<hr style="margin:6px 0;border:0;border-top:1px solid #e3e7ee">');
+    return '<div class="ep-pop"><b>' + esc(nice(D.ops[p[2]])) + '</b><br>' + esc(D.mun[p[3]]) + ' · ' + esc(p[4]) + '<hr style="margin:6px 0;border:0;border-top:1px solid #e3e7ee">' + linhas +
+      '<div style="margin-top:6px"><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + p[0] + ',' + p[1] + '">Google Maps</a> · <a target="_blank" rel="noopener" href="https://waze.com/ul?ll=' + p[0] + ',' + p[1] + '&navigate=yes">Waze</a></div></div>';
+  }
+
+  /* ---------- carro ---------- */
+  function atualizarReal() {
+    var w = num($('ep-wltp')), f = num($('ep-fat')) || 80;
+    $('ep-real').textContent = w ? 'Autonomia real considerada: ' + km(w * f / 100) + ' (' + f + '% dos ' + km(w) + ' WLTP).' : 'Autonomia real considerada: escolhe o carro ou escreve a autonomia WLTP.';
+  }
+  $('ep-car').addEventListener('change', function () {
+    var c = CARROS.find(function (x) { return x.name === $('ep-car').value; });
+    if (!c) return;
+    $('ep-wltp').value = c.range || ''; $('ep-bat').value = c.bat ? String(c.bat).replace('.', ',') : ''; $('ep-dc').value = c.charge || '';
+    atualizarReal();
+    if (!c.bat) msg('A base do EVMag não tem a capacidade da bateria deste carro: escreve-a no campo Bateria.'); else msg('');
+  });
+  ['ep-wltp', 'ep-fat'].forEach(function (id) { $(id).addEventListener('input', atualizarReal); });
+
+  /* ---------- moradas ---------- */
+  function autocompletar(inp, caixa, definir) {
+    var t = null, seq = 0;
+    inp.addEventListener('input', function () {
+      definir(null); clearTimeout(t);
+      var q = inp.value.trim(); if (q.length < 3) { caixa.hidden = true; return; }
+      t = setTimeout(function () {
+        var my = ++seq;
+        fetch(API + 'local?q=' + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (l) {
+          if (my !== seq) return;
+          if (!Array.isArray(l) || !l.length) { caixa.hidden = true; return; }
+          caixa.innerHTML = l.map(function (x, i) { return '<button type="button" data-i="' + i + '">' + esc(x.nome) + '</button>'; }).join('');
+          caixa.hidden = false;
+          caixa.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; var x = l[+b.dataset.i]; inp.value = x.nome; definir(x); caixa.hidden = true; };
+        }).catch(function () { caixa.hidden = true; });
+      }, 350);
+    });
+    inp.addEventListener('blur', function () { setTimeout(function () { caixa.hidden = true; }, 200); });
+  }
+  autocompletar($('ep-a'), $('ep-sa'), function (x) { A = x; });
+  autocompletar($('ep-b'), $('ep-sb'), function (x) { B = x; });
+  $('ep-eu').onclick = function () {
+    if (!navigator.geolocation) { msg('Este browser não dá a localização.'); return; }
+    msg('A procurar onde estás…');
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      A = { nome: 'A minha localização', lat: pos.coords.latitude, lng: pos.coords.longitude }; $('ep-a').value = A.nome; msg('');
+    }, function () { msg('Não foi possível saber onde estás. Escreve a localidade de partida.'); }, { timeout: 8000, maximumAge: 600000 });
+  };
+
+  /* ---------- planear ---------- */
+  function hav(a, b, c, d) { var r = Math.PI / 180, x = Math.sin((c - a) * r / 2), y = Math.sin((d - b) * r / 2); var h = x * x + Math.cos(a * r) * Math.cos(c * r) * y * y; return 12742 * Math.asin(Math.sqrt(h)); }
+
+  $('ep-go').onclick = function () {
+    msg('');
+    if (!A || !B) { msg('Escolhe a partida e o destino na lista que aparece ao escrever.'); return; }
+    var wltp = num($('ep-wltp')), bat = num($('ep-bat')), soc0 = (num($('ep-soc')) || 90) / 100, fat = (num($('ep-fat')) || 80) / 100;
+    if (!wltp || !bat) { msg('Falta a autonomia WLTP ou a bateria do carro.'); return; }
+    if (soc0 <= MIN_SOC || soc0 > 1) { msg('A bateria à partida tem de estar entre 21% e 100%.'); return; }
+    var Rk = wltp * fat; // autonomia real com bateria cheia
+    var bt = $('ep-go'); bt.disabled = true; bt.textContent = 'A calcular…';
+    fetch(API + 'percurso', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pontos: [[A.lng, A.lat], [B.lng, B.lat]] }) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (x) {
+        if (!x.ok || !x.j.linha) throw new Error((x.j && x.j.message) || 'Não foi possível calcular o percurso.');
+        planear(x.j, Rk, bat, soc0);
+      })
+      .catch(function (e) { msg(e.message || 'Não foi possível calcular o percurso.'); })
+      .then(function () { bt.disabled = false; bt.textContent = 'Planear viagem'; });
+  };
+
+  function planear(rota, Rk, bat, soc0) {
+    // distância acumulada ao longo da linha
+    var L0 = rota.linha, cum = [0];
+    for (var i = 1; i < L0.length; i++) cum.push(cum[i - 1] + hav(L0[i - 1][1], L0[i - 1][0], L0[i][1], L0[i][0]));
+    var D_ = cum[cum.length - 1] || rota.km;
+    // amostra da linha (um ponto a cada ~0,5 km)
+    var am = [], ult = -1;
+    for (i = 0; i < L0.length; i++) if (cum[i] - ult >= 0.5 || i === L0.length - 1) { am.push([L0[i][1], L0[i][0], cum[i]]); ult = cum[i]; }
+    var minLa = 90, maxLa = -90, minLo = 180, maxLo = -180;
+    am.forEach(function (a) { minLa = Math.min(minLa, a[0]); maxLa = Math.max(maxLa, a[0]); minLo = Math.min(minLo, a[1]); maxLo = Math.max(maxLo, a[1]); });
+    var pad = 0.05;
+    // postos candidatos perto do percurso
+    var cand = [];
+    D.p.forEach(function (p) {
+      if (p[0] < minLa - pad || p[0] > maxLa + pad || p[1] < minLo - pad || p[1] > maxLo + pad) return;
+      var best = null;
+      for (var k = 0; k < am.length; k++) { var d = hav(p[0], p[1], am[k][0], am[k][1]); if (d <= DESVIO_KM && (!best || d < best.d)) best = { d: d, km: am[k][2] }; }
+      if (!best) return;
+      var r = melhorDC(p, bat * (MAX_SOC - MIN_SOC)); if (!r) return;
+      cand.push({ p: p, km: best.km, desvio: best.d, ref: r });
+    });
+    cand.sort(function (a, b) { return a.km - b.km; });
+
+    var paragens = [], pos = 0, soc = soc0, guarda = 0, falha = null;
+    while (guarda++ < 20) {
+      var alcance = pos + (soc - MIN_SOC) * Rk;
+      if (alcance >= D_) break;
+      var janela = cand.filter(function (c) { return c.km > pos + 5 && c.km <= alcance; });
+      if (!janela.length) { falha = pos; break; }
+      var tarde = janela.filter(function (c) { return c.km >= pos + (alcance - pos) * 0.45; });
+      var escolha = (tarde.length ? tarde : janela).slice().sort(function (a, b) {
+        if (a.ref.ok !== b.ref.ok) return a.ref.ok ? -1 : 1;
+        return a.ref.tot - b.ref.tot || b.km - a.km;
+      })[0];
+      var socC = soc - (escolha.km - pos) / Rk;
+      var precisa = (D_ - escolha.km) / Rk + MIN_SOC;
+      var alvo = Math.min(MAX_SOC, Math.max(precisa, socC + 0.10));
+      var E = Math.max(0, (alvo - socC) * bat);
+      var r = melhorDC(escolha.p, E);
+      paragens.push({ c: escolha, chega: socC, sai: alvo, E: E, r: r });
+      pos = escolha.km; soc = alvo;
+    }
+    var socFim = soc - (D_ - pos) / Rk;
+    desenhar(rota, paragens, D_, socFim, falha);
+  }
+
+  function gmaps(paragens) {
+    var ll = function (x) { return x.lat + ',' + x.lng; };
+    var w = paragens.slice(0, 9).map(function (s) { return s.c.p[0] + ',' + s.c.p[1]; }).join('|');
+    return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=' + encodeURIComponent(ll(A)) + '&destination=' + encodeURIComponent(ll(B)) + (w ? '&waypoints=' + encodeURIComponent(w) : '');
+  }
+
+  function desenhar(rota, paragens, D_, socFim, falha) {
+    camRota.clearLayers();
+    var linha = L.polyline(rota.linha.map(function (c) { return [c[1], c[0]]; }), { color: '#0F172A', weight: 5, opacity: 0.85 }).addTo(camRota);
+    L.circleMarker([A.lat, A.lng], { radius: 8, color: '#fff', weight: 3, fillColor: '#0F172A', fillOpacity: 1 }).bindTooltip('Partida').addTo(camRota);
+    L.circleMarker([B.lat, B.lng], { radius: 8, color: '#fff', weight: 3, fillColor: G, fillOpacity: 1 }).bindTooltip('Destino').addTo(camRota);
+    paragens.forEach(function (s, i) {
+      var ic = L.divIcon({ className: '', html: '<div style="width:30px;height:30px;border-radius:50%;background:#fff;border:3px solid ' + G + ';display:grid;place-items:center;font:800 14px Montserrat,Inter,sans-serif;color:#0F172A;box-shadow:0 2px 10px #0006">' + (i + 1) + '</div>', iconSize: [30, 30], iconAnchor: [15, 15] });
+      s.mk = L.marker([s.c.p[0], s.c.p[1]], { icon: ic }).bindPopup(popup(s.c.p)).addTo(camRota);
+    });
+    mapa.fitBounds(linha.getBounds(), { padding: [30, 30] });
+
+    var total = 0, falta = false, tempoCarga = 0;
+    paragens.forEach(function (s) { if (s.r) { if (s.r.ok) total += s.r.tot; else falta = true; tempoCarga += s.r.min; } });
+    var h = '<div class="ep-kpi">' +
+      '<div><b>' + km(D_) + '</b><span>distância</span></div>' +
+      '<div><b>' + hm(rota.minutos) + '</b><span>a conduzir</span></div>' +
+      '<div><b>' + paragens.length + '</b><span>' + (paragens.length === 1 ? 'paragem para carregar' : 'paragens para carregar') + '</span></div>' +
+      '<div class="ep-c"><b>' + eur(total) + (falta ? ' +' : '') + '</b><span>custo das cargas</span></div></div>';
+    if (falha != null) h += '<p class="ep-msg" style="display:block">Não há postos CCS a funcionar com preço conhecido no troço depois do km ' + Math.round(falha) + '. Aumenta a bateria à partida ou escolhe outro percurso.</p>';
+    h += '<ol class="ep-st">' + paragens.map(function (s, i) {
+      var p = s.c.p, r = s.r;
+      return '<li data-i="' + i + '"><span class="ep-n">' + (i + 1) + '</span><span><b>' + esc(nice(D.ops[p[2]])) + ', ' + esc(D.mun[p[3]]) + '</b>' +
+        '<small>Km ' + Math.round(s.c.km) + (s.c.desvio > 0.5 ? ' (a ' + s.c.desvio.toFixed(1).replace('.', ',') + ' km da estrada)' : '') + ' · chegas com ' + Math.round(s.chega * 100) + '%, carregas até ' + Math.round(s.sai * 100) + '%</small>' +
+        '<small>' + Math.round(s.E) + ' kWh' + (r ? ' · cerca de ' + Math.round(r.min) + ' min a ' + Math.round(r.kw) + ' kW · ' + EST[r.tm[3]] : '') + '</small></span>' +
+        '<span class="ep-p">' + (r ? eur(r.tot) + (r.ok ? '' : '*') : '—') + '</span></li>';
+    }).join('') + '</ol>';
+    h += '<p class="ep-note">Chegas ao destino com cerca de ' + Math.max(0, Math.round(socFim * 100)) + '% de bateria' + (paragens.length ? '. Tempo a carregar: cerca de ' + hm(tempoCarga) : '') + '.' + (falta ? ' * Falta somar a energia do teu comercializador nestes postos: indica o preço por kWh no campo Comercializador.' : '') + '</p>';
+    h += '<div class="ep-act"><a class="ep-btn ep-pri" target="_blank" rel="noopener" href="' + gmaps(paragens) + '">Abrir no Google Maps</a></div>';
+    $('ep-res').innerHTML = h;
+    Array.prototype.forEach.call($('ep-res').querySelectorAll('li[data-i]'), function (li) {
+      li.onclick = function () { var s = paragens[+li.dataset.i]; mapa.setView([s.c.p[0], s.c.p[1]], 14); s.mk.openPopup(); };
+    });
+    try { if (window.gtag) gtag('event', 'ferramenta_evmag', { ferramenta: 'planeador', acao: 'planear', modelo_a: $('ep-car').value || 'outro' }); } catch (e) {}
+  }
+})();
