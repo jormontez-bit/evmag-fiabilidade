@@ -37,6 +37,12 @@ jobs:
         id: recolha
         run: node recolher.mjs --estado estado --saida site
 
+      - name: Preços de carregamento (MOBI.E)
+        if: steps.recolha.outputs.publicar != 'false'
+        continue-on-error: true   # uma falha nos preços nunca impede a recolha do estado
+        timeout-minutes: 8
+        run: node precos.mjs --estado estado --saida site
+
       - name: Guardar o histórico (ramo dados, sem acumular versões)
         if: steps.recolha.outputs.publicar != 'false'
         run: |
