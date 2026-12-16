@@ -149,16 +149,6 @@
     .then(function (res) { D = res[1]; iniciar(); })
     .catch(function () { msg('Não foi possível carregar o mapa ou os preços. Recarrega a página.'); });
   esperarCarros(0);
-  $('ep-cem').innerHTML = CEMES.map(function (c, i) { return '<option value="' + i + '">' + esc(c.n) + '</option>'; }).join('');
-  function aplicarCeme() {
-    var c = CEMES[+$('ep-cem').value];
-    if (c.k != null) { $('ep-ceme').value = String(c.k).replace('.', ','); $('ep-cems').value = String(c.s).replace('.', ','); }
-    $('ep-cemn').textContent = c.f;
-    if (mapa) colorir();
-  }
-  $('ep-cem').addEventListener('change', aplicarCeme);
-  ['ep-ceme', 'ep-cems'].forEach(function (id) { $(id).addEventListener('input', function () { $('ep-cem').value = String(CEMES.length - 1); $('ep-cemn').textContent = CEMES[CEMES.length - 1].f; if (mapa) colorir(); }); });
-  aplicarCeme();
 
   /* ---------- preços ---------- */
   function ivaDe(p) { return p[1] < -24 ? 0.16 : p[0] < 33.6 ? 0.22 : 0.23; }
@@ -171,6 +161,16 @@
     { n: 'Outro: escreve o teu', k: null, s: null, f: 'Escreve o preço do teu comercializador sem IVA, como aparece no tarifário.' }
   ];
   function ceme() { var k = num($('ep-ceme')), s = num($('ep-cems')); if (k == null || k < 0) return null; if (k >= 1.5) k = k / 100; return { k: k, s: s != null && s >= 0 ? s : 0 }; }
+  $('ep-cem').innerHTML = CEMES.map(function (c, i) { return '<option value="' + i + '">' + esc(c.n) + '</option>'; }).join('');
+  function aplicarCeme() {
+    var c = CEMES[+$('ep-cem').value];
+    if (c.k != null) { $('ep-ceme').value = String(c.k).replace('.', ','); $('ep-cems').value = String(c.s).replace('.', ','); }
+    $('ep-cemn').textContent = c.f;
+    if (mapa) colorir();
+  }
+  $('ep-cem').addEventListener('change', aplicarCeme);
+  ['ep-ceme', 'ep-cems'].forEach(function (id) { $(id).addEventListener('input', function () { $('ep-cem').value = String(CEMES.length - 1); $('ep-cemn').textContent = CEMES[CEMES.length - 1].f; if (mapa) colorir(); }); });
+  aplicarCeme();
   // custo de E kWh numa tomada; pw = potência média da carga (kW)
   function custo(p, tm, E, pw) {
     var t = D.tar[tm[2]], c = cls(t); if (c === 'sem') return null;
