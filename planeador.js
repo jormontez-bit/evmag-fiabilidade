@@ -81,7 +81,9 @@
     '#evmag-planeador .ep-zona b{display:block;font:800 clamp(20px,2.6vw,28px)/1.1 Montserrat,Inter,sans-serif}' +
     '#evmag-planeador .ep-zona span{font-size:13px;font-weight:600}#evmag-planeador .ep-zona small{display:block;font-size:12px;margin-top:4px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '#evmag-planeador .ep-zona button:disabled{opacity:.5;cursor:default}' +
-    '#evmag-planeador .ep-zt{font-size:14px;color:#5b6678;margin:14px 0 0}';
+    '#evmag-planeador .ep-zt{font-size:14px;color:#5b6678;margin:14px 0 0}' +
+    '#evmag-planeador.ep-estreito .ep-wrap{grid-template-columns:minmax(0,1fr)}#evmag-planeador.ep-estreito .ep-side{max-height:none}#evmag-planeador.ep-estreito .ep-map{min-height:0;height:520px}' +
+    '#evmag-planeador.ep-mstreito .ep-zona{grid-template-columns:minmax(0,1fr)}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   var lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = LEAF + 'leaflet.min.css'; document.head.appendChild(lk);
 
@@ -110,6 +112,12 @@
     '<p class="ep-met" id="ep-met"></p>';
 
   var $ = function (id) { return document.getElementById(id); };
+  // adapta-se à largura da coluna da página (com ou sem barra lateral)
+  if (window.ResizeObserver) new ResizeObserver(function () {
+    var w = ROOT.clientWidth;
+    ROOT.classList.toggle('ep-estreito', w < 820); ROOT.classList.toggle('ep-mstreito', w < 520);
+    if (mapa) mapa.invalidateSize();
+  }).observe(ROOT);
   function msg(t) { var m = $('ep-msg'); m.textContent = t || ''; m.style.display = t ? 'block' : 'none'; }
 
   /* ---------- carregar Leaflet, preços e carros ---------- */
