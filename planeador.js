@@ -273,6 +273,9 @@
         fetch(API + 'local?q=' + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (l) {
           if (my !== seq) return;
           if (!Array.isArray(l) || !l.length) { caixa.hidden = true; return; }
+          var vistos = {};
+          l = l.map(function (x) { x.nome = String(x.nome).replace(/ Municipality\b/g, '').replace(/, [A-Z]{2}(?=,)/g, '').replace(/, Portugal$/, ''); return x; })
+            .filter(function (x) { if (vistos[x.nome]) return false; vistos[x.nome] = 1; return true; });
           caixa.innerHTML = l.map(function (x, i) { return '<button type="button" data-i="' + i + '">' + esc(x.nome) + '</button>'; }).join('');
           caixa.hidden = false;
           caixa.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; var x = l[+b.dataset.i]; inp.value = x.nome; definir(x); caixa.hidden = true; };
