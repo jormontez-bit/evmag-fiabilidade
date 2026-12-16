@@ -363,7 +363,7 @@
     var N = C.length, INF = 1e18;
     var peso = function (r, desvio) {
       if (!r || (soOk && !r.ok)) return INF;
-      if (crit === 'rapido') return r.min + 6 + desvio * 2 / 40 * 60;
+      if (crit === 'rapido') return r.min + 6 + desvio * 2 / 40 * 60 + r.tot * 0.2; // em empate de tempo, o mais barato
       return r.tot + 0.3; // 0,30 € por paragem para não multiplicar paragens
     };
     var cache = {};
@@ -443,7 +443,7 @@
       var p = s.c.p, r = s.r;
       return '<li data-i="' + i + '"><span class="ep-n">' + (i + 1) + '</span><span><b>' + esc(nice(D.ops[p[2]])) + ', ' + esc(D.mun[p[3]]) + '</b>' +
         '<small>Km ' + Math.round(s.c.km) + (s.c.desvio > 0.5 ? ' (a ' + s.c.desvio.toFixed(1).replace('.', ',') + ' km da estrada)' : '') + ' · chegas com ' + Math.round(s.chega * 100) + '%, carregas até ' + Math.round(s.sai * 100) + '%</small>' +
-        '<small>' + Math.round(s.E) + ' kWh' + (r ? ' · cerca de ' + Math.round(r.min) + ' min a ' + Math.round(r.kw) + ' kW · ' + EST[r.tm[3]] : '') + '</small></span>' +
+        '<small>' + Math.round(s.E) + ' kWh' + (r ? ' · cerca de ' + Math.round(r.min) + ' min · posto de ' + Math.round(r.kw) + ' kW · ' + EST[r.tm[3]] : '') + '</small></span>' +
         '<span class="ep-p">' + (r ? eur(r.tot) + (r.ok ? '' : '*') : '—') + '</span></li>';
     }).join('') + '</ol>';
     h += '<p class="ep-note">Chegas ao destino com cerca de ' + Math.max(0, Math.round(socFim * 100)) + '% de bateria' + (paragens.length ? '. Tempo a carregar: cerca de ' + hm(tempoCarga) : '') + '.' + (falta ? ' * Falta somar a energia do teu comercializador nestes postos: indica o preço por kWh no campo Comercializador.' : '') + '</p>';
