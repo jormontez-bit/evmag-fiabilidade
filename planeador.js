@@ -78,7 +78,10 @@
     '#evmag-planeador .ep-lbl span::after{content:"";position:absolute;left:50%;top:100%;margin-left:-5px;border:5px solid transparent;border-top-color:inherit;border-top-color:var(--c)}' +
     '#evmag-planeador .ep-zona{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}' +
     '#evmag-planeador .ep-zona button{border:0!important;border-radius:14px!important;padding:12px 14px!important;text-align:left!important;cursor:pointer;height:auto!important;line-height:1.25!important}' +
-    '#evmag-planeador .ep-zona b{display:block;font:800 clamp(20px,2.6vw,28px)/1.1 Montserrat,Inter,sans-serif}' +
+    '#evmag-planeador .ep-zona button{display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:flex-start!important}' +
+    '#evmag-planeador .ep-zona span,#evmag-planeador .ep-zona small{display:block!important}' +
+    '#evmag-planeador select option{color:#0F172A}' +
+    '#evmag-planeador .ep-zona b{display:block!important;font:800 clamp(20px,2.6vw,28px)/1.1 Montserrat,Inter,sans-serif}' +
     '#evmag-planeador .ep-zona span{font-size:13px;font-weight:600}#evmag-planeador .ep-zona small{display:block;font-size:12px;margin-top:4px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '#evmag-planeador .ep-zona button:disabled{opacity:.5;cursor:default}' +
     '#evmag-planeador .ep-zt{font-size:14px;color:#5b6678;margin:14px 0 0}' +
@@ -101,6 +104,8 @@
     '<div><label class="ep-f" for="ep-fat">% do WLTP</label><input id="ep-fat" inputmode="numeric" value="80"></div>' +
     '<div><label class="ep-f" for="ep-ceme">Comercializador</label><input id="ep-ceme" inputmode="decimal" placeholder="€/kWh"></div></div>' +
     '<p class="ep-note" id="ep-real">Autonomia real considerada: escolhe o carro.</p>' +
+    '<div class="ep-row" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><label class="ep-f" for="ep-crit">Escolher paragens</label><select id="ep-crit"><option value="barato">As mais baratas</option><option value="rapido">As mais rápidas</option></select></div>' +
+    '<div><label class="ep-f" for="ep-op">Operador</label><select id="ep-op"><option value="">Qualquer operador</option></select></div></div>' +
     '<button class="ep-go" id="ep-go" type="button">Planear viagem</button>' +
     '<div class="ep-msg" id="ep-msg" role="status"></div>' +
     '<div class="ep-res" id="ep-res"></div>' +
@@ -182,6 +187,8 @@
       m.p = p; m.on('click', function () { m.bindPopup(popup(p)).openPopup(); });
       camPostos.addLayer(m);
     });
+    var cont = {}; D.p.forEach(function (p) { if (p[5].some(function (t) { return t[0] === 1; })) cont[D.ops[p[2]]] = (cont[D.ops[p[2]]] || 0) + 1; });
+    $('ep-op').innerHTML = '<option value="">Qualquer operador</option>' + Object.keys(cont).filter(function (o) { return cont[o] >= 5; }).sort(function (a, b) { return cont[b] - cont[a]; }).map(function (o) { return '<option value="' + esc(o) + '">' + esc(nice(o)) + ' (' + cont[o] + ' postos)</option>'; }).join('');
     mapa.on('moveend', colorir); colorir();
     // abre na zona onde o leitor está (se autorizar) e usa esse ponto como partida
     if (navigator.geolocation) navigator.geolocation.getCurrentPosition(function (pos) {
@@ -309,12 +316,14 @@
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (x) {
         if (!x.ok || !x.j.linha) throw new Error((x.j && x.j.message) || 'Não foi possível calcular o percurso.');
-        planear(x.j, Rk, bat, soc0);
+        ultimo = [x.j, Rk, bat, soc0]; planear(x.j, Rk, bat, soc0);
       })
       .catch(function (e) { msg(e.message || 'Não foi possível calcular o percurso.'); })
       .then(function () { bt.disabled = false; bt.textContent = 'Planear viagem'; });
   };
 
+  var ultimo = null;
+  ['ep-crit', 'ep-op', 'ep-ceme'].forEach(function (id) { $(id).addEventListener('change', function () { if (ultimo) planear.apply(null, ultimo); }); });
   function planear(rota, Rk, bat, soc0) {
     // distância acumulada ao longo da linha
     var L0 = rota.linha, cum = [0];
@@ -338,28 +347,69 @@
     });
     cand.sort(function (a, b) { return a.km - b.km; });
 
-    var paragens = [], pos = 0, soc = soc0, guarda = 0, falha = null;
-    while (guarda++ < 20) {
-      var alcance = pos + (soc - MIN_SOC) * Rk;
-      if (alcance >= D_) break;
-      var janela = cand.filter(function (c) { return c.km > pos + 5 && c.km <= alcance; });
-      if (!janela.length) { falha = pos; break; }
-      var tarde = janela.filter(function (c) { return c.km >= pos + (alcance - pos) * 0.45; });
-      var escolha = (tarde.length ? tarde : janela).slice().sort(function (a, b) {
-        if (a.ref.ok !== b.ref.ok) return a.ref.ok ? -1 : 1;
-        return a.ref.tot - b.ref.tot || b.km - a.km;
-      })[0];
-      var socC = soc - (escolha.km - pos) / Rk;
-      var precisa = (D_ - escolha.km) / Rk + MIN_SOC;
-      var alvo = Math.min(MAX_SOC, Math.max(precisa, socC + 0.10));
-      var E = Math.max(0, (alvo - socC) * bat);
-      var r = melhorDC(escolha.p, E);
-      paragens.push({ c: escolha, chega: socC, sai: alvo, E: E, r: r });
-      pos = escolha.km; soc = alvo;
-    }
-    var socFim = soc - (D_ - pos) / Rk;
-    desenhar(rota, paragens, D_, socFim, falha);
+    var crit = $('ep-crit').value, opSel = $('ep-op').value;
+    var res = otimizar(cand, D_, Rk, bat, soc0, crit, opSel, true);
+    var aviso = '';
+    if (!res && opSel !== '') { res = otimizar(cand, D_, Rk, bat, soc0, crit, '', true); if (res) aviso = 'Com postos ' + nice(opSel) + ' não dá para fazer a viagem: o planeador usou também outros operadores.'; }
+    if (!res) { res = otimizar(cand, D_, Rk, bat, soc0, crit, '', false); if (res) aviso = 'Para completar a viagem foi preciso usar postos em que falta somar o preço do comercializador.'; }
+    if (!res) { desenhar(rota, [], D_, 0, 0, 'Não há postos CCS a funcionar com preço conhecido que permitam fazer esta viagem com estes dados. Aumenta a bateria à partida ou revê a autonomia.'); return; }
+    desenhar(rota, res.paragens, D_, res.socFim, null, aviso);
   }
+
+  // Escolhe as paragens que minimizam o critério (programação dinâmica sobre os postos ao longo do percurso).
+  // crit: 'barato' (custo total), 'rapido' (tempo de carga + paragem + desvio), operador opcional.
+  function otimizar(cand, D_, Rk, bat, soc0, crit, opSel, soOk) {
+    var C = cand.filter(function (c) { return (!opSel || D.ops[c.p[2]] === opSel); });
+    var N = C.length, INF = 1e18;
+    var peso = function (r, desvio) {
+      if (!r || (soOk && !r.ok)) return INF;
+      if (crit === 'rapido') return r.min + 6 + desvio * 2 / 40 * 60;
+      return r.tot + 0.3; // 0,30 € por paragem para não multiplicar paragens
+    };
+    var cache = {};
+    var carga = function (j, E) { var k = j + ':' + Math.round(E * 2); if (!(k in cache)) cache[k] = melhorDC(C[j].p, E); return cache[k]; };
+    // nó -1 = partida; best[j] = melhor valor até sair de j com MAX_SOC
+    var best = new Array(N).fill(INF), prev = new Array(N).fill(-2), arr = new Array(N).fill(0);
+    var kmDe = function (i) { return i < 0 ? 0 : C[i].km; }, socDe = function (i) { return i < 0 ? soc0 : MAX_SOC; }, valDe = function (i) { return i < 0 ? 0 : best[i]; };
+    for (var j = 0; j < N; j++) {
+      for (var i = -1; i < j; i++) {
+        if (i >= 0 && best[i] >= INF) continue;
+        var sa = socDe(i) - (C[j].km - kmDe(i)) / Rk;
+        if (sa < MIN_SOC || sa >= MAX_SOC - 0.05) continue;
+        var r = carga(j, (MAX_SOC - sa) * bat), w = peso(r, C[j].desvio);
+        if (w >= INF) continue;
+        var v = valDe(i) + w;
+        if (v < best[j]) { best[j] = v; prev[j] = i; arr[j] = sa; }
+      }
+    }
+    // fim: ou chega diretamente, ou faz uma última paragem a carregar só o necessário
+    var fim = { v: INF };
+    for (i = -1; i < N; i++) {
+      if (i >= 0 && best[i] >= INF) continue;
+      if (socDe(i) - (D_ - kmDe(i)) / Rk >= MIN_SOC) { if (valDe(i) < fim.v) fim = { v: valDe(i), i: i, j: null }; continue; }
+      for (j = i + 1; j < N; j++) {
+        var sa2 = socDe(i) - (C[j].km - kmDe(i)) / Rk;
+        if (sa2 < MIN_SOC) break;
+        var alvo = (D_ - C[j].km) / Rk + MIN_SOC; if (alvo > MAX_SOC) continue;
+        alvo = Math.max(alvo, sa2 + 0.05);
+        var E2 = (alvo - sa2) * bat, r2 = carga(j, E2), w2 = peso(r2, C[j].desvio);
+        if (w2 >= INF) continue;
+        if (valDe(i) + w2 < fim.v) fim = { v: valDe(i) + w2, i: i, j: j, sa: sa2, alvo: alvo, E: E2, r: r2 };
+      }
+    }
+    if (fim.v >= INF) return null;
+    var par = [];
+    if (fim.j != null) par.push({ c: C[fim.j], chega: fim.sa, sai: fim.alvo, E: fim.E, r: fim.r });
+    for (var k = fim.i; k >= 0; k = prev[k]) {
+      var Ek = (MAX_SOC - arr[k]) * bat;
+      par.push({ c: C[k], chega: arr[k], sai: MAX_SOC, E: Ek, r: carga(k, Ek) });
+    }
+    par.reverse();
+    var ult = par.length ? par[par.length - 1] : null;
+    var socFim = ult ? ult.sai - (D_ - ult.c.km) / Rk : soc0 - D_ / Rk;
+    return { paragens: par, socFim: socFim };
+  }
+
 
   function gmaps(paragens) {
     var ll = function (x) { return x.lat + ',' + x.lng; };
@@ -367,7 +417,7 @@
     return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=' + encodeURIComponent(ll(A)) + '&destination=' + encodeURIComponent(ll(B)) + (w ? '&waypoints=' + encodeURIComponent(w) : '');
   }
 
-  function desenhar(rota, paragens, D_, socFim, falha) {
+  function desenhar(rota, paragens, D_, socFim, falha, aviso) {
     rotaAtual = rota; camRota.clearLayers();
     var linha = L.polyline(rota.linha.map(function (c) { return [c[1], c[0]]; }), { color: '#0F172A', weight: 5, opacity: 0.85 }).addTo(camRota);
     L.circleMarker([A.lat, A.lng], { radius: 8, color: '#fff', weight: 3, fillColor: '#0F172A', fillOpacity: 1 }).bindTooltip('Partida').addTo(camRota);
@@ -385,7 +435,10 @@
       '<div><b>' + hm(rota.minutos) + '</b><span>a conduzir</span></div>' +
       '<div><b>' + paragens.length + '</b><span>' + (paragens.length === 1 ? 'paragem para carregar' : 'paragens para carregar') + '</span></div>' +
       '<div class="ep-c"><b>' + eur(total) + (falta ? ' +' : '') + '</b><span>custo das cargas</span></div></div>';
-    if (falha != null) h += '<p class="ep-msg" style="display:block">Não há postos CCS a funcionar com preço conhecido no troço depois do km ' + Math.round(falha) + '. Aumenta a bateria à partida ou escolhe outro percurso.</p>';
+    if (falha) h += '<p class="ep-msg" style="display:block">' + esc(falha) + '</p>';
+    if (aviso) h += '<p class="ep-msg" style="display:block;background:#F2B23322;color:#ffe3a8">' + esc(aviso) + '</p>';
+    var cr = $('ep-crit').value, op = $('ep-op').value;
+    h += '<p class="ep-note" style="margin:0 0 10px">Paragens escolhidas para ' + (cr === 'rapido' ? 'perder menos tempo a carregar' : 'gastar menos') + (op ? ', em postos ' + esc(nice(op)) : '') + '.</p>';
     h += '<ol class="ep-st">' + paragens.map(function (s, i) {
       var p = s.c.p, r = s.r;
       return '<li data-i="' + i + '"><span class="ep-n">' + (i + 1) + '</span><span><b>' + esc(nice(D.ops[p[2]])) + ', ' + esc(D.mun[p[3]]) + '</b>' +
