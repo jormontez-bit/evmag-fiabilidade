@@ -384,7 +384,7 @@
     var peso = function (r, desvio) {
       if (!r || (soOk && !r.ok)) return INF;
       if (crit === 'rapido') return r.min + 6 + desvio * 2 / 40 * 60 + r.tot * 0.2; // em empate de tempo, o mais barato
-      return r.tot + 0.3; // 0,30 € por paragem para não multiplicar paragens
+      return r.tot + 1; // cada paragem conta como 1 € a mais, para não multiplicar paragens
     };
     var cache = {};
     var carga = function (j, E) { var k = j + ':' + Math.round(E * 2); if (!(k in cache)) cache[k] = melhorDC(C[j].p, E); return cache[k]; };
@@ -395,7 +395,7 @@
       for (var i = -1; i < j; i++) {
         if (i >= 0 && best[i] >= INF) continue;
         var sa = socDe(i) - (C[j].km - kmDe(i)) / Rk;
-        if (sa < MIN_SOC || sa >= MAX_SOC - 0.05) continue;
+        if (sa < MIN_SOC || sa > 0.5) continue; // só se para quando a bateria já desceu a metade ou menos
         var r = carga(j, (MAX_SOC - sa) * bat), w = peso(r, C[j].desvio);
         if (w >= INF) continue;
         var v = valDe(i) + w;
@@ -410,6 +410,7 @@
       for (j = i + 1; j < N; j++) {
         var sa2 = socDe(i) - (C[j].km - kmDe(i)) / Rk;
         if (sa2 < MIN_SOC) break;
+        if (sa2 > 0.5) continue;
         var alvo = (D_ - C[j].km) / Rk + MIN_SOC; if (alvo > MAX_SOC) continue;
         alvo = Math.max(alvo, sa2 + 0.05);
         var E2 = (alvo - sa2) * bat, r2 = carga(j, E2), w2 = peso(r2, C[j].desvio);
