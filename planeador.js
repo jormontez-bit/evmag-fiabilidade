@@ -69,7 +69,19 @@
     '#evmag-planeador .ep-leg{position:absolute;left:10px;bottom:24px;z-index:500;background:#ffffffee;border-radius:10px;padding:6px 10px;font-size:12px;display:flex;gap:10px}' +
     '#evmag-planeador .ep-leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}' +
     '#evmag-planeador .ep-met{font-size:13px;color:#5b6678;margin-top:14px;max-width:80ch}' +
-    '#evmag-planeador .leaflet-container{font:inherit}';
+    '#evmag-planeador .leaflet-container{font:inherit}' +
+    '#evmag-planeador button{text-transform:none!important;letter-spacing:normal!important;box-shadow:none;margin:0;min-width:0;font-family:inherit}' +
+    '#evmag-planeador .ep-sug button{display:block!important;width:100%!important;height:auto!important;min-height:44px!important;text-align:left!important;border:0!important;border-bottom:1px solid #e3e7ee!important;border-radius:0!important;background:#fff!important;color:#0F172A!important;padding:11px 12px!important;font:500 15px/1.3 Inter,system-ui,sans-serif!important;cursor:pointer}' +
+    '#evmag-planeador .ep-sug button:hover,#evmag-planeador .ep-sug button:focus{background:#eefaf4!important;color:#0F172A!important}' +
+    '#evmag-planeador .ep-lbl{width:0!important;height:0!important;background:none!important;border:0!important}' +
+    '#evmag-planeador .ep-lbl span{position:absolute;left:0;bottom:9px;transform:translateX(-50%);white-space:nowrap;padding:3px 8px;border-radius:7px;font:800 13px/1.2 Montserrat,Inter,sans-serif;box-shadow:0 2px 8px #0005;border:1px solid #ffffff66;cursor:pointer}' +
+    '#evmag-planeador .ep-lbl span::after{content:"";position:absolute;left:50%;top:100%;margin-left:-5px;border:5px solid transparent;border-top-color:inherit;border-top-color:var(--c)}' +
+    '#evmag-planeador .ep-zona{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}' +
+    '#evmag-planeador .ep-zona button{border:0!important;border-radius:14px!important;padding:12px 14px!important;text-align:left!important;cursor:pointer;height:auto!important;line-height:1.25!important}' +
+    '#evmag-planeador .ep-zona b{display:block;font:800 clamp(20px,2.6vw,28px)/1.1 Montserrat,Inter,sans-serif}' +
+    '#evmag-planeador .ep-zona span{font-size:13px;font-weight:600}#evmag-planeador .ep-zona small{display:block;font-size:12px;margin-top:4px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '#evmag-planeador .ep-zona button:disabled{opacity:.5;cursor:default}' +
+    '#evmag-planeador .ep-zt{font-size:14px;color:#5b6678;margin:14px 0 0}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   var lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = LEAF + 'leaflet.min.css'; document.head.appendChild(lk);
 
@@ -91,6 +103,10 @@
     '<div class="ep-msg" id="ep-msg" role="status"></div>' +
     '<div class="ep-res" id="ep-res"></div>' +
     '</div><div class="ep-map"><div id="ep-mapa"></div><div class="ep-leg"><span><i style="background:' + G + '"></i>Mais barato</span><span><i style="background:' + Y + '"></i>Intermédio</span><span><i style="background:' + R + '"></i>Mais caro</span></div></div></div>' +
+    '<p class="ep-zt" id="ep-zt">Nesta zona do mapa, uma carga de 30 kWh em CCS:</p>' +
+    '<div class="ep-zona"><button type="button" id="ep-k1" style="background:' + G + ';color:#032514" disabled><b>–</b><span>o mais barato</span><small></small></button>' +
+    '<button type="button" id="ep-k2" style="background:' + Y + ';color:#3a2500" disabled><b>–</b><span>a mediana</span><small></small></button>' +
+    '<button type="button" id="ep-k3" style="background:' + R + ';color:#fff" disabled><b>–</b><span>o mais caro</span><small></small></button></div>' +
     '<p class="ep-met" id="ep-met"></p>';
 
   var $ = function (id) { return document.getElementById(id); };
@@ -98,7 +114,7 @@
 
   /* ---------- carregar Leaflet, preços e carros ---------- */
   function script(src) { return new Promise(function (ok, ko) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ko; document.head.appendChild(s); }); }
-  var D = null, CARROS = [], mapa, camPostos, camRota, rotaAtual = null, A = null, B = null;
+  var D = null, CARROS = [], mapa, camPostos, camEtiq, camRota, KZ = [], rotaAtual = null, A = null, B = null;
 
   function carros() {
     var db = window.EVMAG_DB; var l = db ? (Array.isArray(db) ? db : (db.carros || [])) : [];
@@ -148,8 +164,9 @@
   /* ---------- mapa ---------- */
   function iniciar() {
     mapa = L.map('ep-mapa', { preferCanvas: true, zoomControl: true }).setView([39.6, -8.2], 7);
+    mapa.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© colaboradores do <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Percursos © <a href="https://openrouteservice.org">openrouteservice.org</a> by HeiGIT' }).addTo(mapa);
-    camPostos = L.layerGroup().addTo(mapa); camRota = L.layerGroup().addTo(mapa);
+    camPostos = L.layerGroup().addTo(mapa); camEtiq = L.layerGroup().addTo(mapa); camRota = L.layerGroup().addTo(mapa);
     var rnd = L.canvas({ padding: 0.3 });
     D.p.forEach(function (p) {
       if (!p[5].some(function (t) { return t[0] === 1; })) return; // só postos com CCS
@@ -158,7 +175,15 @@
       camPostos.addLayer(m);
     });
     mapa.on('moveend', colorir); colorir();
+    // abre na zona onde o leitor está (se autorizar) e usa esse ponto como partida
+    if (navigator.geolocation) navigator.geolocation.getCurrentPosition(function (pos) {
+      if (rotaAtual) return;
+      mapa.setView([pos.coords.latitude, pos.coords.longitude], 12);
+      L.circleMarker([pos.coords.latitude, pos.coords.longitude], { radius: 7, color: '#fff', weight: 3, fillColor: '#4aa8ff', fillOpacity: 1 }).bindTooltip('Estás aqui').addTo(mapa);
+      if (!A && !$('ep-a').value) { A = { nome: 'A minha localização', lat: pos.coords.latitude, lng: pos.coords.longitude }; $('ep-a').value = A.nome; }
+    }, function () {}, { timeout: 8000, maximumAge: 600000 });
     var dt = function (s) { return s ? new Date(s).toLocaleString('pt-PT', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '?'; };
+    ['ep-k1', 'ep-k2', 'ep-k3'].forEach(function (id, i) { $(id).onclick = function () { if (KZ[i]) irPara(KZ[i]); }; });
     $('ep-met').innerHTML = 'Preços da rede MOBI.E publicados a ' + esc(dt(D.pub)) + '; estado das tomadas de ' + esc(dt(D.nap)) + '. O mapa mostra os postos com tomada CCS, com a cor do custo de uma carga de 30 kWh em relação aos postos visíveis. Aos preços do ficheiro oficial é somado o IVA (23% no Continente, 22% na Madeira, 16% nos Açores), porque a comparação com os preços que os operadores publicam indica que vêm sem IVA: <strong>a confirmar com a MOBI.E</strong>. Nos postos que só cobram a tarifa do operador, a energia do comercializador só entra se a indicares (sem IVA). O planeador evita tomadas avariadas, carrega até 80% e chega a cada posto com pelo menos 20%. Consumo real estimado a partir da autonomia WLTP: é uma estimativa, que muda com a velocidade, o frio e o relevo.';
   }
   function colorir() {
@@ -169,7 +194,40 @@
     camPostos.eachLayer(function (m) {
       if (!b.contains(m.getLatLng())) return;
       var r = m.r, col = !r || !r.ok || vis.length < 3 ? CINZA : r.tot <= q1 ? G : r.tot <= q2 ? Y : R;
-      m.setStyle({ fillColor: col, radius: mapa.getZoom() >= 11 ? 7 : 5 });
+      m.col = col; m.setStyle({ fillColor: col, radius: mapa.getZoom() >= 11 ? 7 : 5 });
+    });
+    zona(b); etiquetas(b);
+  }
+  // cartões do mais barato, da mediana e do mais caro na zona visível (clicáveis)
+  function zona(b) {
+    var l = []; camPostos.eachLayer(function (m) { if (m.r && m.r.ok && b.contains(m.getLatLng())) l.push(m); });
+    l.sort(function (a, c) { return a.r.tot - c.r.tot; });
+    KZ = l.length ? [l[0], l[Math.floor(l.length / 2)], l[l.length - 1]] : [];
+    ['ep-k1', 'ep-k2', 'ep-k3'].forEach(function (id, i) {
+      var bt = $(id), m = KZ[i];
+      bt.disabled = !m; bt.querySelector('b').textContent = m ? eur(m.r.tot) : '–';
+      bt.querySelector('small').textContent = m ? nice(D.ops[m.p[2]]) + ', ' + D.mun[m.p[3]] : '';
+    });
+    $('ep-zt').textContent = l.length ? 'Nesta zona do mapa, uma carga de 30 kWh em CCS (' + l.length.toLocaleString('pt-PT') + ' postos com preço comparável):' : 'Nesta zona do mapa não há postos CCS com preço comparável.';
+  }
+  function irPara(m) { mapa.setView(m.getLatLng(), Math.max(mapa.getZoom(), 14)); setTimeout(function () { m.bindPopup(popup(m.p)).openPopup(); }, 350); ROOT.scrollIntoView({ behavior: 'smooth' }); }
+  // caixas de preço coloridas no mapa, sem sobreposições
+  function etiquetas(b) {
+    camEtiq.clearLayers();
+    if (mapa.getZoom() < 10) return;
+    var l = [];
+    camPostos.eachLayer(function (m) { if (m.r && m.r.ok && m.col !== CINZA && b.contains(m.getLatLng())) l.push(m); });
+    var hx = function (m) { return ((Math.round(m.p[0] * 1e5) ^ Math.round(m.p[1] * 1e5)) * 2654435761 >>> 0) % 9973; };
+    l.sort(function (a, c) { return hx(a) - hx(c); });
+    var postos = [];
+    l.forEach(function (m) {
+      var pt = mapa.latLngToContainerPoint(m.getLatLng()), w = 70, h = 24, x = pt.x - w / 2, y = pt.y - h - 10;
+      for (var i = 0; i < postos.length; i++) { var q = postos[i]; if (x < q[0] + w + 4 && x + w + 4 > q[0] && y < q[1] + h + 4 && y + h + 4 > q[1]) return; }
+      postos.push([x, y]);
+      var tc = m.col === R ? '#fff' : m.col === Y ? '#3a2500' : '#032514';
+      var mk = L.marker(m.getLatLng(), { icon: L.divIcon({ className: 'ep-lbl', html: '<span style="background:' + m.col + ';color:' + tc + ';--c:' + m.col + '">' + esc(eur(m.r.tot)) + '</span>', iconSize: [0, 0], iconAnchor: [0, 0] }), keyboard: false });
+      mk.on('click', function () { m.bindPopup(popup(m.p)).openPopup(); });
+      camEtiq.addLayer(mk);
     });
   }
   function popup(p) {
@@ -299,7 +357,7 @@
   }
 
   function desenhar(rota, paragens, D_, socFim, falha) {
-    camRota.clearLayers();
+    rotaAtual = rota; camRota.clearLayers();
     var linha = L.polyline(rota.linha.map(function (c) { return [c[1], c[0]]; }), { color: '#0F172A', weight: 5, opacity: 0.85 }).addTo(camRota);
     L.circleMarker([A.lat, A.lng], { radius: 8, color: '#fff', weight: 3, fillColor: '#0F172A', fillOpacity: 1 }).bindTooltip('Partida').addTo(camRota);
     L.circleMarker([B.lat, B.lng], { radius: 8, color: '#fff', weight: 3, fillColor: G, fillOpacity: 1 }).bindTooltip('Destino').addTo(camRota);
