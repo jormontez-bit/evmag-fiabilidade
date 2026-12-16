@@ -100,9 +100,12 @@
     '<div class="ep-row"><div><label class="ep-f" for="ep-wltp">Autonomia WLTP</label><input id="ep-wltp" inputmode="numeric" placeholder="km"></div>' +
     '<div><label class="ep-f" for="ep-bat">Bateria (kWh)</label><input id="ep-bat" inputmode="decimal" placeholder="kWh"></div>' +
     '<div><label class="ep-f" for="ep-dc">Carga DC (kW)</label><input id="ep-dc" inputmode="numeric" placeholder="kW"></div></div>' +
-    '<div class="ep-row"><div><label class="ep-f" for="ep-soc">Bateria à partida</label><input id="ep-soc" inputmode="numeric" value="90"></div>' +
-    '<div><label class="ep-f" for="ep-fat">% do WLTP</label><input id="ep-fat" inputmode="numeric" value="80"></div>' +
-    '<div><label class="ep-f" for="ep-ceme">Comercializador</label><input id="ep-ceme" inputmode="decimal" placeholder="€/kWh"></div></div>' +
+    '<div class="ep-row" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><label class="ep-f" for="ep-soc">Bateria à partida (%)</label><input id="ep-soc" inputmode="numeric" value="90"></div>' +
+    '<div><label class="ep-f" for="ep-fat">Autonomia real (% do WLTP)</label><input id="ep-fat" inputmode="numeric" value="80"></div></div>' +
+    '<label class="ep-f" for="ep-cem">Cartão de carregamento (comercializador)</label><select id="ep-cem"></select>' +
+    '<div class="ep-row" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><label class="ep-f" for="ep-ceme">Energia, €/kWh sem IVA</label><input id="ep-ceme" inputmode="decimal"></div>' +
+    '<div><label class="ep-f" for="ep-cems">Por carregamento, € sem IVA</label><input id="ep-cems" inputmode="decimal"></div></div>' +
+    '<p class="ep-note" id="ep-cemn"></p>' +
     '<p class="ep-note" id="ep-real">Autonomia real considerada: escolhe o carro.</p>' +
     '<div class="ep-row" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><label class="ep-f" for="ep-crit">Escolher paragens</label><select id="ep-crit"><option value="barato">As mais baratas</option><option value="rapido">As mais rápidas</option></select></div>' +
     '<div><label class="ep-f" for="ep-op">Operador</label><select id="ep-op"><option value="">Qualquer operador</option></select></div></div>' +
@@ -146,18 +149,35 @@
     .then(function (res) { D = res[1]; iniciar(); })
     .catch(function () { msg('Não foi possível carregar o mapa ou os preços. Recarrega a página.'); });
   esperarCarros(0);
+  $('ep-cem').innerHTML = CEMES.map(function (c, i) { return '<option value="' + i + '">' + esc(c.n) + '</option>'; }).join('');
+  function aplicarCeme() {
+    var c = CEMES[+$('ep-cem').value];
+    if (c.k != null) { $('ep-ceme').value = String(c.k).replace('.', ','); $('ep-cems').value = String(c.s).replace('.', ','); }
+    $('ep-cemn').textContent = c.f;
+    if (mapa) colorir();
+  }
+  $('ep-cem').addEventListener('change', aplicarCeme);
+  ['ep-ceme', 'ep-cems'].forEach(function (id) { $(id).addEventListener('input', function () { $('ep-cem').value = String(CEMES.length - 1); $('ep-cemn').textContent = CEMES[CEMES.length - 1].f; if (mapa) colorir(); }); });
+  aplicarCeme();
 
   /* ---------- preços ---------- */
   function ivaDe(p) { return p[1] < -24 ? 0.16 : p[0] < 33.6 ? 0.22 : 0.23; }
-  function cls(t) { if (!t[4] || (t[0] === 0 && t[1] === 0 && t[2] === 0)) return 'sem'; return (t[0] >= 0.30 && t[1] === 0 && t[2] === 0) ? 'tudo' : 'opc'; }
-  function ceme() { var v = num($('ep-ceme')); if (v == null || v < 0) return null; if (v >= 1.5) v = v / 100; return v; }
+  // Os preços do ficheiro da MOBI.E são a tarifa do operador do posto (OPC). Somam-se a energia do comercializador (CEME),
+  // a ativação por carregamento, o IEC (0,001 €/kWh) e o IVA.
+  function cls(t) { if (!t[4] || (t[0] === 0 && t[1] === 0 && t[2] === 0)) return 'sem'; return 'opc'; }
+  var CEMES = [
+    { n: 'Repsol', k: 0.2868, s: 0.1088, f: 'Tarifário Repsol para pessoas singulares, em vigor desde 1/1/2026: energia e redes 0,2868 €/kWh e ativação 0,1088 € por carregamento, sem IVA.' },
+    { n: 'miio (sem subscrição)', k: 0.24, s: 0.1088, f: 'Preço da miio: 0,24 €/kWh, campanha até 31/12/2026, a que se soma a ativação de 0,1088 € por carregamento (tarifa da Mobi.E), sem IVA.' },
+    { n: 'Outro: escreve o teu', k: null, s: null, f: 'Escreve o preço do teu comercializador sem IVA, como aparece no tarifário.' }
+  ];
+  function ceme() { var k = num($('ep-ceme')), s = num($('ep-cems')); if (k == null || k < 0) return null; if (k >= 1.5) k = k / 100; return { k: k, s: s != null && s >= 0 ? s : 0 }; }
   // custo de E kWh numa tomada; pw = potência média da carga (kW)
   function custo(p, tm, E, pw) {
     var t = D.tar[tm[2]], c = cls(t); if (c === 'sem') return null;
     var min = E / pw * 60, ce = ceme();
-    var base = t[0] * E + t[1] * min + t[2] + (c === 'opc' && ce != null ? ce * E : 0);
+    var base = t[0] * E + t[1] * min + t[2] + (ce ? ce.k * E + ce.s : 0) + 0.001 * E;
     var tx = ivaDe(p);
-    return { c: c, min: min, tot: base * (1 + tx), tx: tx, ok: c === 'tudo' || ce != null, t: t };
+    return { c: c, min: min, tot: base * (1 + tx), tx: tx, ok: !!ce, t: t };
   }
   function dcCarro() { return num($('ep-dc')) || 100; }
   function pmed(tm) { var kw = tm[1] > 0 && tm[1] <= 1000 ? tm[1] : 50; return Math.min(kw, dcCarro()) * 0.75; }
@@ -199,7 +219,7 @@
     }, function () {}, { timeout: 8000, maximumAge: 600000 });
     var dt = function (s) { return s ? new Date(s).toLocaleString('pt-PT', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '?'; };
     ['ep-k1', 'ep-k2', 'ep-k3'].forEach(function (id, i) { $(id).onclick = function () { if (KZ[i]) irPara(KZ[i]); }; });
-    $('ep-met').innerHTML = 'Preços da rede MOBI.E publicados a ' + esc(dt(D.pub)) + '; estado das tomadas de ' + esc(dt(D.nap)) + '. O mapa mostra os postos com tomada CCS, com a cor do custo de uma carga de 30 kWh em relação aos postos visíveis. Aos preços do ficheiro oficial é somado o IVA (23% no Continente, 22% na Madeira, 16% nos Açores), porque a comparação com os preços que os operadores publicam indica que vêm sem IVA: <strong>a confirmar com a MOBI.E</strong>. Nos postos que só cobram a tarifa do operador, a energia do comercializador só entra se a indicares (sem IVA). O planeador evita tomadas avariadas, carrega até 80% e chega a cada posto com pelo menos 20%. Consumo real estimado a partir da autonomia WLTP: é uma estimativa, que muda com a velocidade, o frio e o relevo.';
+    $('ep-met').innerHTML = 'Preços da rede MOBI.E publicados a ' + esc(dt(D.pub)) + '; estado das tomadas de ' + esc(dt(D.nap)) + '. Os preços que a MOBI.E publica para cada tomada são a tarifa do operador do posto. A ferramenta soma-lhe a energia e a ativação do comercializador escolhido, o imposto especial de consumo (0,001 €/kWh) e o IVA (23% no Continente, 22% na Madeira, 16% nos Açores): é o preço de quem carrega com um cartão ou app de comercializador na rede MOBI.E. O pagamento direto no posto (cartão bancário) tem preço próprio, que não está neste ficheiro. O mapa mostra os postos com tomada CCS, com a cor do custo de uma carga de 30 kWh em relação aos postos visíveis. O planeador evita tomadas avariadas, carrega até 80% e chega a cada posto com pelo menos 20%. Consumo real estimado a partir da autonomia WLTP: é uma estimativa, que muda com a velocidade, o frio e o relevo.';
   }
   function colorir() {
     var b = mapa.getBounds().pad(0.05), vis = [];
@@ -323,7 +343,7 @@
   };
 
   var ultimo = null;
-  ['ep-crit', 'ep-op', 'ep-ceme'].forEach(function (id) { $(id).addEventListener('change', function () { if (ultimo) planear.apply(null, ultimo); }); });
+  ['ep-crit', 'ep-op', 'ep-ceme', 'ep-cems', 'ep-cem'].forEach(function (id) { $(id).addEventListener('change', function () { if (ultimo) planear.apply(null, ultimo); }); });
   function planear(rota, Rk, bat, soc0) {
     // distância acumulada ao longo da linha
     var L0 = rota.linha, cum = [0];
