@@ -432,7 +432,7 @@
         if (v < best[j]) { best[j] = v; prev[j] = i; arr[j] = sa; }
       }
     }
-    // fim: ou chega diretamente, ou faz uma última paragem a carregar só o necessário
+    // fim: ou chega diretamente, ou faz uma última paragem, também até 80%
     var fim = { v: INF };
     for (i = -1; i < N; i++) {
       if (i >= 0 && best[i] >= INF) continue;
@@ -442,7 +442,7 @@
         if (sa2 < MIN_SOC) break;
         if (sa2 > 0.5) continue;
         var alvo = (D_ - C[j].km) / Rk + MIN_SOC; if (alvo > MAX_SOC) continue;
-        alvo = Math.max(alvo, sa2 + 0.05);
+        alvo = MAX_SOC; // a última carga também vai até 80%
         var E2 = (alvo - sa2) * bat, r2 = carga(j, E2), w2 = peso(r2, C[j].desvio);
         if (w2 >= INF) continue;
         if (valDe(i) + w2 < fim.v) fim = { v: valDe(i) + w2, i: i, j: j, sa: sa2, alvo: alvo, E: E2, r: r2 };
