@@ -184,6 +184,7 @@
   function dcCarro() { return num($('ep-dc')) || 100; }
   function pmed(tm) { var kw = tm[1] > 0 && tm[1] <= 1000 ? tm[1] : 50; return Math.min(kw, dcCarro()) * 0.75; }
   // melhor tomada DC (CCS) não avariada de um posto, para E kWh
+  var PARAR_ATE = 0.5;
   var SO_CONHECIDOS = false; // quando true, ignora tomadas sem informação de estado
   function melhorDC(p, E) {
     var b = null;
@@ -391,32 +392,46 @@
     for (i = 0; i < L0.length; i++) if (cum[i] - ult >= 0.5 || i === L0.length - 1) { am.push([L0[i][1], L0[i][0], cum[i]]); ult = cum[i]; }
     var minLa = 90, maxLa = -90, minLo = 180, maxLo = -180;
     am.forEach(function (a) { minLa = Math.min(minLa, a[0]); maxLa = Math.max(maxLa, a[0]); minLo = Math.min(minLo, a[1]); maxLo = Math.max(maxLo, a[1]); });
-    var pad = 0.05;
-    // postos candidatos perto do percurso
-    var cand = [];
-    D.p.forEach(function (p) {
-      if (p[0] < minLa - pad || p[0] > maxLa + pad || p[1] < minLo - pad || p[1] > maxLo + pad) return;
-      var best = null;
-      for (var k = 0; k < am.length; k++) { var d = hav(p[0], p[1], am[k][0], am[k][1]); if (d <= DESVIO_KM && (!best || d < best.d)) best = { d: d, km: am[k][2] }; }
-      if (!best) return;
-      var r = melhorDC(p, bat * (MAX_SOC - MIN_SOC)); if (!r) return;
-      cand.push({ p: p, km: best.km, desvio: best.d, ref: r });
-    });
-    cand.sort(function (a, b) { return a.km - b.km; });
+    var pad = 0.1;
+    // postos candidatos perto do percurso (até maxD km da estrada)
+    function candidatos(maxD) {
+      var cand = [];
+      D.p.forEach(function (p) {
+        if (p[0] < minLa - pad || p[0] > maxLa + pad || p[1] < minLo - pad || p[1] > maxLo + pad) return;
+        var best = null;
+        for (var k = 0; k < am.length; k++) { var d = hav(p[0], p[1], am[k][0], am[k][1]); if (d <= maxD && (!best || d < best.d)) best = { d: d, km: am[k][2] }; }
+        if (!best) return;
+        var r = melhorDC(p, bat * (MAX_SOC - MIN_SOC)); if (!r) return;
+        cand.push({ p: p, km: best.km, desvio: best.d, ref: r });
+      });
+      return cand.sort(function (a, b) { return a.km - b.km; });
+    }
 
     var crit = $('ep-crit').value, opSel = $('ep-op').value;
-    var aviso = '';
-    // primeiro só com tomadas de estado conhecido; as "sem informação" só entram se não houver alternativa
-    SO_CONHECIDOS = true;
-    var res = otimizar(cand, D_, Rk, bat, soc0, crit, opSel, true);
-    if (!res && opSel !== '') { res = otimizar(cand, D_, Rk, bat, soc0, crit, '', true); if (res) aviso = 'Com postos ' + nice(opSel) + ' não dá para fazer a viagem: o planeador usou também outros operadores.'; }
-    SO_CONHECIDOS = false;
-    if (!res) {
+    function procurar(cand) {
+      var res, aviso = '';
+      // primeiro só com tomadas de estado conhecido; as "sem informação" só entram se não houver alternativa
+      SO_CONHECIDOS = true;
       res = otimizar(cand, D_, Rk, bat, soc0, crit, opSel, true);
-      if (!res && opSel !== '') res = otimizar(cand, D_, Rk, bat, soc0, crit, '', true);
-      if (res) aviso = 'Para completar a viagem foi preciso usar postos sem informação de estado na MOBI.E: confirma antes de partir que estão a funcionar.';
+      if (!res && opSel !== '') { res = otimizar(cand, D_, Rk, bat, soc0, crit, '', true); if (res) aviso = 'Com postos ' + nice(opSel) + ' não dá para fazer a viagem: o planeador usou também outros operadores.'; }
+      SO_CONHECIDOS = false;
+      if (!res) {
+        res = otimizar(cand, D_, Rk, bat, soc0, crit, opSel, true);
+        if (!res && opSel !== '') res = otimizar(cand, D_, Rk, bat, soc0, crit, '', true);
+        if (res) aviso = 'Para completar a viagem foi preciso usar postos sem informação de estado na MOBI.E: confirma antes de partir que estão a funcionar.';
+      }
+      if (!res) { res = otimizar(cand, D_, Rk, bat, soc0, crit, '', false); if (res) aviso = 'Para completar a viagem foi preciso usar postos em que falta somar o preço do comercializador.'; }
+      return { res: res, aviso: aviso };
     }
-    if (!res) { res = otimizar(cand, D_, Rk, bat, soc0, crit, '', false); if (res) aviso = 'Para completar a viagem foi preciso usar postos em que falta somar o preço do comercializador.'; }
+    // 1.º: postos até 3 km da estrada, só parar com 50% ou menos; depois alarga, se for preciso
+    var tent = [[DESVIO_KM, 0.5, ''], [DESVIO_KM, 0.79, 'Nesta viagem há poucos postos rápidos no caminho: o planeador faz paragens com a bateria acima de metade.'], [10, 0.79, 'Nesta viagem há poucos postos rápidos junto à estrada: algumas paragens ficam a mais de 3 km do percurso.']];
+    var res = null, aviso = '';
+    for (var t = 0; t < tent.length && !res; t++) {
+      PARAR_ATE = tent[t][1];
+      var x = procurar(candidatos(tent[t][0]));
+      res = x.res; aviso = [tent[t][2], x.aviso].filter(Boolean).join(' ');
+    }
+    PARAR_ATE = 0.5;
     if (!res) { desenhar(rota, [], D_, 0, 0, 'Não há postos CCS a funcionar com preço conhecido que permitam fazer esta viagem com estes dados. Aumenta a bateria à partida ou revê a autonomia.'); return; }
     desenhar(rota, res.paragens, D_, res.socFim, null, aviso);
   }
@@ -435,12 +450,13 @@
     var carga = function (j, E) { var k = j + ':' + Math.round(E * 2); if (!(k in cache)) cache[k] = melhorDC(C[j].p, E); return cache[k]; };
     // nó -1 = partida; best[j] = melhor valor até sair de j com MAX_SOC
     var best = new Array(N).fill(INF), prev = new Array(N).fill(-2), arr = new Array(N).fill(0);
+    var dvDe = function (i) { return i < 0 ? 0 : C[i].desvio; };
     var kmDe = function (i) { return i < 0 ? 0 : C[i].km; }, socDe = function (i) { return i < 0 ? soc0 : MAX_SOC; }, valDe = function (i) { return i < 0 ? 0 : best[i]; };
     for (var j = 0; j < N; j++) {
       for (var i = -1; i < j; i++) {
         if (i >= 0 && best[i] >= INF) continue;
-        var sa = socDe(i) - (C[j].km - kmDe(i)) / Rk;
-        if (sa < MIN_SOC || sa > 0.5) continue; // só se para quando a bateria já desceu a metade ou menos
+        var sa = socDe(i) - (C[j].km - kmDe(i) + dvDe(i) + C[j].desvio) / Rk; // conta a ida e a volta à estrada
+        if (sa < MIN_SOC || sa > PARAR_ATE) continue; // por regra, só se para quando a bateria já desceu a metade ou menos
         var r = carga(j, (MAX_SOC - sa) * bat), w = peso(r, C[j].desvio);
         if (w >= INF) continue;
         var v = valDe(i) + w;
@@ -451,12 +467,12 @@
     var fim = { v: INF };
     for (i = -1; i < N; i++) {
       if (i >= 0 && best[i] >= INF) continue;
-      if (socDe(i) - (D_ - kmDe(i)) / Rk >= MIN_SOC) { if (valDe(i) < fim.v) fim = { v: valDe(i), i: i, j: null }; continue; }
+      if (socDe(i) - (D_ - kmDe(i) + dvDe(i)) / Rk >= MIN_SOC) { if (valDe(i) < fim.v) fim = { v: valDe(i), i: i, j: null }; continue; }
       for (j = i + 1; j < N; j++) {
-        var sa2 = socDe(i) - (C[j].km - kmDe(i)) / Rk;
+        var sa2 = socDe(i) - (C[j].km - kmDe(i) + dvDe(i) + C[j].desvio) / Rk;
         if (sa2 < MIN_SOC) break;
-        if (sa2 > 0.5) continue;
-        var alvo = (D_ - C[j].km) / Rk + MIN_SOC; if (alvo > MAX_SOC) continue;
+        if (sa2 > PARAR_ATE) continue;
+        var alvo = (D_ - C[j].km + C[j].desvio) / Rk + MIN_SOC; if (alvo > MAX_SOC) continue;
         alvo = MAX_SOC; // a última carga também vai até 80%
         var E2 = (alvo - sa2) * bat, r2 = carga(j, E2), w2 = peso(r2, C[j].desvio);
         if (w2 >= INF) continue;
@@ -472,7 +488,7 @@
     }
     par.reverse();
     var ult = par.length ? par[par.length - 1] : null;
-    var socFim = ult ? ult.sai - (D_ - ult.c.km) / Rk : soc0 - D_ / Rk;
+    var socFim = ult ? ult.sai - (D_ - ult.c.km + ult.c.desvio) / Rk : soc0 - D_ / Rk;
     return { paragens: par, socFim: socFim };
   }
 
@@ -522,7 +538,7 @@
     }).join('') + '</ol>';
     h += '<p class="ep-note">Chegas ao destino com cerca de ' + Math.max(0, Math.round(socFim * 100)) + '% de bateria' + (paragens.length ? '. Tempo a carregar: cerca de ' + hm(tempoCarga) : '') + '.' + (falta ? ' * Falta somar a energia do teu comercializador nestes postos: indica o preço por kWh no campo Comercializador.' : '') + '</p>';
     var aoMin = paragens.filter(function (s) { return s.r && s.r.t && s.r.t[1] > 0; });
-    if (aoMin.length) h += '<p class="ep-note">' + (aoMin.length === 1 && paragens.length > 1 ? 'Um dos postos cobra' : (aoMin.length === 1 ? 'O posto cobra' : 'Há postos que cobram')) + ' ao minuto: o custo conta com o carro a carregar a cerca de ' + Math.round(Math.min(aoMin[0].r.kw, dcCarro()) * 0.75) + ' kW em média. Com frio ou com a bateria mais cheia, o carro carrega mais devagar e pagas mais.</p>';
+    if (aoMin.length) h += '<p class="ep-note">' + (aoMin.length === 1 && paragens.length > 1 ? 'Um dos postos cobra' : (aoMin.length === 1 ? 'O posto cobra' : 'Há postos que cobram')) + ' ao minuto: o custo conta com o carro a carregar, em média, a 75% da potência do posto ou do carro (a mais baixa). Com frio ou com a bateria mais cheia, o carro carrega mais devagar e pagas mais.</p>';
     h += '<p class="ep-note" style="margin:14px 0 0;color:#e8edf5;font-weight:600">Enviar a viagem para o telemóvel</p>';
     h += '<div class="ep-act" style="margin-top:8px"><a class="ep-btn ep-pri" target="_blank" rel="noopener" href="' + gmaps(paragens) + '">Google Maps</a>' +
       '<a class="ep-btn ep-pri" target="_blank" rel="noopener" href="' + amaps(paragens) + '">Apple Maps</a></div>';
