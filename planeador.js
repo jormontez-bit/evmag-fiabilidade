@@ -238,13 +238,18 @@
   function zona(b) {
     var l = []; camPostos.eachLayer(function (m) { if (m.r && m.r.ok && b.contains(m.getLatLng())) l.push(m); });
     l.sort(function (a, c) { return a.r.tot - c.r.tot; });
-    KZ = l.length ? [l[0], l[Math.floor(l.length / 2)], l[l.length - 1]] : [];
+    // com menos de 3 postos não se repete o mesmo posto em vários cartões
+    KZ = l.length >= 3 ? [l[0], l[Math.floor(l.length / 2)], l[l.length - 1]] : l.length === 2 ? [l[0], null, l[1]] : l.length === 1 ? [l[0], null, null] : [];
+    var rot = l.length === 1 ? ['o único com preço', '', ''] : ['o mais barato', 'a mediana', 'o mais caro'];
     ['ep-k1', 'ep-k2', 'ep-k3'].forEach(function (id, i) {
       var bt = $(id), m = KZ[i];
+      bt.style.display = (l.length && !m) ? 'none' : '';
       bt.disabled = !m; bt.querySelector('b').textContent = m ? eur(m.r.tot) : '–';
+      bt.querySelector('span').textContent = rot[i];
       bt.querySelector('small').textContent = m ? nice(D.ops[m.p[2]]) + ', ' + D.mun[m.p[3]] : '';
     });
-    $('ep-zt').textContent = l.length ? 'Nesta zona do mapa, uma carga de 30 kWh em CCS (' + l.length.toLocaleString('pt-PT') + ' postos com preço comparável):' : 'Nesta zona do mapa não há postos CCS com preço comparável.';
+    $('ep-zt').textContent = !l.length ? 'Nesta zona do mapa não há postos CCS com preço comparável.' :
+      'Nesta zona do mapa, uma carga de 30 kWh em CCS (' + (l.length === 1 ? '1 posto com preço comparável' : l.length.toLocaleString('pt-PT') + ' postos com preço comparável') + ')' + (l.length < 3 ? '. Afasta o mapa para comparar mais postos:' : ':');
   }
   function irPara(m) { mapa.setView(m.getLatLng(), Math.max(mapa.getZoom(), 14)); setTimeout(function () { m.bindPopup(popup(m.p)).openPopup(); }, 350); ROOT.scrollIntoView({ behavior: 'smooth' }); }
   // caixas de preço coloridas no mapa, sem sobreposições
