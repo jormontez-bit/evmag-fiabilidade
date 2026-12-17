@@ -43,6 +43,7 @@
     '#evmag-planeador .ep-sug{position:absolute;left:0;right:0;top:46px;z-index:1000;background:#fff;color:#0F172A;border-radius:10px;box-shadow:0 10px 30px #0006;overflow:hidden}' +
     '#evmag-planeador .ep-sug button{display:block;width:100%;text-align:left;border:0;background:#fff;padding:10px 12px;font-size:15px;cursor:pointer;min-height:44px}' +
     '#evmag-planeador .ep-sug button:hover{background:#eefaf4}' +
+    '#evmag-planeador #ep-a{padding-right:120px!important}' +
     '#evmag-planeador .ep-loc{position:absolute;right:4px;top:4px;height:36px;border:0;border-radius:8px;background:#ffffff1a;color:#fff;padding:0 10px;font-size:13px;cursor:pointer}' +
     '#evmag-planeador .ep-go{width:100%;height:50px;margin-top:16px;border:0;border-radius:12px;background:var(--g);color:#032514;font:800 17px Montserrat,Inter,sans-serif;cursor:pointer}' +
     '#evmag-planeador .ep-go:disabled{opacity:.6;cursor:wait}' +
@@ -183,10 +184,11 @@
   function dcCarro() { return num($('ep-dc')) || 100; }
   function pmed(tm) { var kw = tm[1] > 0 && tm[1] <= 1000 ? tm[1] : 50; return Math.min(kw, dcCarro()) * 0.75; }
   // melhor tomada DC (CCS) não avariada de um posto, para E kWh
+  var SO_CONHECIDOS = false; // quando true, ignora tomadas sem informação de estado
   function melhorDC(p, E) {
     var b = null;
     p[5].forEach(function (tm) {
-      if (tm[0] !== 1 || tm[3] === 2) return;
+      if (tm[0] !== 1 || tm[3] === 2 || (SO_CONHECIDOS && tm[3] === 3)) return;
       var kw = tm[1] > 0 && tm[1] <= 1000 ? tm[1] : 50; if (kw < 50) return;
       var r = custo(p, tm, E, pmed(tm)); if (!r) return;
       r.tm = tm; r.kw = kw;
@@ -368,7 +370,7 @@
     var Rk = wltp * fat; // autonomia real com bateria cheia
     var bt = $('ep-go'); bt.disabled = true; bt.textContent = 'A calcular…';
     fetch(API + 'percurso', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pontos: [[A.lng, A.lat], [B.lng, B.lat]] }) })
-      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (r) { return r.json().catch(function () { return { message: r.status === 429 ? 'O planeador atingiu o limite de pedidos. Volta a tentar mais tarde.' : 'O serviço de percursos não respondeu. Tenta de novo daqui a pouco.' }; }).then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (x) {
         if (!x.ok || !x.j.linha) throw new Error((x.j && x.j.message) || 'Não foi possível calcular o percurso.');
         ultimo = [x.j, Rk, bat, soc0]; planear(x.j, Rk, bat, soc0);
@@ -403,9 +405,17 @@
     cand.sort(function (a, b) { return a.km - b.km; });
 
     var crit = $('ep-crit').value, opSel = $('ep-op').value;
-    var res = otimizar(cand, D_, Rk, bat, soc0, crit, opSel, true);
     var aviso = '';
+    // primeiro só com tomadas de estado conhecido; as "sem informação" só entram se não houver alternativa
+    SO_CONHECIDOS = true;
+    var res = otimizar(cand, D_, Rk, bat, soc0, crit, opSel, true);
     if (!res && opSel !== '') { res = otimizar(cand, D_, Rk, bat, soc0, crit, '', true); if (res) aviso = 'Com postos ' + nice(opSel) + ' não dá para fazer a viagem: o planeador usou também outros operadores.'; }
+    SO_CONHECIDOS = false;
+    if (!res) {
+      res = otimizar(cand, D_, Rk, bat, soc0, crit, opSel, true);
+      if (!res && opSel !== '') res = otimizar(cand, D_, Rk, bat, soc0, crit, '', true);
+      if (res) aviso = 'Para completar a viagem foi preciso usar postos sem informação de estado na MOBI.E: confirma antes de partir que estão a funcionar.';
+    }
     if (!res) { res = otimizar(cand, D_, Rk, bat, soc0, crit, '', false); if (res) aviso = 'Para completar a viagem foi preciso usar postos em que falta somar o preço do comercializador.'; }
     if (!res) { desenhar(rota, [], D_, 0, 0, 'Não há postos CCS a funcionar com preço conhecido que permitam fazer esta viagem com estes dados. Aumenta a bateria à partida ou revê a autonomia.'); return; }
     desenhar(rota, res.paragens, D_, res.socFim, null, aviso);
@@ -507,10 +517,12 @@
       var p = s.c.p, r = s.r;
       return '<li data-i="' + i + '"><span class="ep-n">' + (i + 1) + '</span><span><b>' + esc(nice(D.ops[p[2]])) + ', ' + esc(D.mun[p[3]]) + '</b>' +
         '<small>Km ' + Math.round(s.c.km) + (s.c.desvio > 0.5 ? ' (a ' + s.c.desvio.toFixed(1).replace('.', ',') + ' km da estrada)' : '') + ' · chegas com ' + Math.round(s.chega * 100) + '%, carregas até ' + Math.round(s.sai * 100) + '%</small>' +
-        '<small>' + Math.round(s.E) + ' kWh' + (r ? ' · cerca de ' + Math.round(r.min) + ' min · posto de ' + Math.round(r.kw) + ' kW · ' + EST[r.tm[3]] : '') + '</small></span>' +
+        '<small>' + Math.round(s.E) + ' kWh' + (r ? ' · cerca de ' + Math.round(r.min) + ' min · posto de ' + Math.round(r.kw) + ' kW · ' + (r.tm[3] === 3 ? '<span style="color:#F2B233">estado desconhecido</span>' : EST[r.tm[3]]) : '') + '</small></span>' +
         '<span class="ep-p">' + (r ? eur(r.tot) + (r.ok ? '' : '*') : '—') + '</span></li>';
     }).join('') + '</ol>';
     h += '<p class="ep-note">Chegas ao destino com cerca de ' + Math.max(0, Math.round(socFim * 100)) + '% de bateria' + (paragens.length ? '. Tempo a carregar: cerca de ' + hm(tempoCarga) : '') + '.' + (falta ? ' * Falta somar a energia do teu comercializador nestes postos: indica o preço por kWh no campo Comercializador.' : '') + '</p>';
+    var aoMin = paragens.filter(function (s) { return s.r && s.r.t && s.r.t[1] > 0; });
+    if (aoMin.length) h += '<p class="ep-note">' + (aoMin.length === 1 && paragens.length > 1 ? 'Um dos postos cobra' : (aoMin.length === 1 ? 'O posto cobra' : 'Há postos que cobram')) + ' ao minuto: o custo conta com o carro a carregar a cerca de ' + Math.round(Math.min(aoMin[0].r.kw, dcCarro()) * 0.75) + ' kW em média. Com frio ou com a bateria mais cheia, o carro carrega mais devagar e pagas mais.</p>';
     h += '<p class="ep-note" style="margin:14px 0 0;color:#e8edf5;font-weight:600">Enviar a viagem para o telemóvel</p>';
     h += '<div class="ep-act" style="margin-top:8px"><a class="ep-btn ep-pri" target="_blank" rel="noopener" href="' + gmaps(paragens) + '">Google Maps</a>' +
       '<a class="ep-btn ep-pri" target="_blank" rel="noopener" href="' + amaps(paragens) + '">Apple Maps</a></div>';
@@ -519,6 +531,7 @@
       '<a class="ep-btn" target="_blank" rel="noopener" href="' + waze(B.lat, B.lng) + '">Waze: destino</a></div>';
     h += '<p class="ep-note">A ligação do Apple Maps com paragens funciona no iOS 18.4 e no macOS 15.4 ou posteriores.' + (paragens.length > 9 ? ' O Google Maps só recebe as primeiras 9 paragens.' : '') + '</p>';
     $('ep-res').innerHTML = h;
+    try { var y = $('ep-res').getBoundingClientRect().top; if (y > window.innerHeight * 0.6 || y < 0) $('ep-res').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
     Array.prototype.forEach.call($('ep-res').querySelectorAll('li[data-i]'), function (li) {
       li.onclick = function () { var s = paragens[+li.dataset.i]; mapa.setView([s.c.p[0], s.c.p[1]], 14); s.mk.openPopup(); };
     });
