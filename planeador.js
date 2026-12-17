@@ -156,6 +156,8 @@
   // a ativação por carregamento, o IEC (0,001 €/kWh) e o IVA.
   function cls(t) { if (!t[4] || (t[0] === 0 && t[1] === 0 && t[2] === 0)) return 'sem'; return 'opc'; }
   var CEMES = [
+    { n: 'Goldenergy (não cliente de eletricidade)', k: 0.2778, s: 0.1088, f: 'Tarifário Energia Base da Goldenergy para quem não é cliente de eletricidade: 0,2778 €/kWh, a que se somam o preço do posto, o IEC, a tarifa da Mobi.E (0,1088 € por carregamento) e o IVA.' },
+    { n: 'Goldenergy (cliente de eletricidade)', k: 0.2222, s: 0.1088, f: 'Tarifário Energia Base da Goldenergy para clientes de eletricidade: 0,2222 €/kWh, a que se somam o preço do posto, o IEC, a tarifa da Mobi.E (0,1088 € por carregamento) e o IVA.' },
     { n: 'Repsol', k: 0.2868, s: 0.1088, f: 'Tarifário Repsol para pessoas singulares, em vigor desde 1/1/2026: energia e redes 0,2868 €/kWh e ativação 0,1088 € por carregamento, sem IVA.' },
     { n: 'miio (sem subscrição)', k: 0.24, s: 0.1088, f: 'Preço da miio: 0,24 €/kWh, campanha até 31/12/2026, a que se soma a ativação de 0,1088 € por carregamento (tarifa da Mobi.E), sem IVA.' },
     { n: 'Outro: escreve o teu', k: null, s: null, f: 'Escreve o preço do teu comercializador sem IVA, como aparece no tarifário.' }
