@@ -93,7 +93,7 @@
   ROOT.innerHTML = '' +
     '<div class="ep-wrap"><div class="ep-side">' +
     '<p class="ep-lab">Ferramenta EVMag</p><h2 class="ep-t">Planeador de viagem</h2>' +
-    '<p class="ep-d">Diz de onde partes, para onde vais e com que carro. O planeador escolhe onde carregar (os postos mais baratos, os mais rápidos ou os do teu operador), diz quanto pagas e envia a viagem, com as paragens, para o Google Maps.</p>' +
+    '<p class="ep-d">Diz de onde partes, para onde vais e com que carro. O planeador escolhe onde carregar (os postos mais baratos, os mais rápidos ou os do teu operador), diz quanto pagas e envia a viagem, com as paragens, para o Google Maps, o Apple Mapas ou o Waze.</p>' +
     '<label class="ep-f" for="ep-a">Partida</label><div class="ep-in"><input id="ep-a" autocomplete="off" placeholder="Localidade ou morada"><button class="ep-loc" id="ep-eu" type="button">◎ Onde estou</button><div class="ep-sug" id="ep-sa" hidden></div></div>' +
     '<label class="ep-f" for="ep-b">Destino</label><div class="ep-in"><input id="ep-b" autocomplete="off" placeholder="Localidade ou morada"><div class="ep-sug" id="ep-sb" hidden></div></div>' +
     '<label class="ep-f" for="ep-car">Carro</label><input id="ep-car" list="ep-cars" placeholder="Escreve a marca ou o modelo" autocomplete="off"><datalist id="ep-cars"></datalist>' +
