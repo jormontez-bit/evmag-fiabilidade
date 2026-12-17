@@ -272,7 +272,7 @@
       return '<div>' + FICHA[tm[0]] + ' · ' + kw + ' · ' + EST[tm[3]] + '<br><b>' + (r ? eur(r.tot) + (r.ok ? '' : ' + comercializador') : 'sem preço') + '</b> por 30 kWh</div>';
     }).join('<hr style="margin:6px 0;border:0;border-top:1px solid #e3e7ee">');
     return '<div class="ep-pop"><b>' + esc(nice(D.ops[p[2]])) + '</b><br>' + esc(D.mun[p[3]]) + ' · ' + esc(p[4]) + '<hr style="margin:6px 0;border:0;border-top:1px solid #e3e7ee">' + linhas +
-      '<div style="margin-top:6px"><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + p[0] + ',' + p[1] + '">Google Maps</a> · <a target="_blank" rel="noopener" href="https://waze.com/ul?ll=' + p[0] + ',' + p[1] + '&navigate=yes">Waze</a></div></div>';
+      '<div style="margin-top:6px"><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + p[0] + ',' + p[1] + '">Google Maps</a> · <a target="_blank" rel="noopener" href="https://waze.com/ul?ll=' + p[0] + ',' + p[1] + '&navigate=yes&utm_source=evmag.pt">Waze</a> · <a target="_blank" rel="noopener" href="https://maps.apple.com/directions?destination=' + p[0] + ',' + p[1] + '&mode=driving">Apple Mapas</a></div></div>';
   }
 
   /* ---------- carro ---------- */
@@ -432,6 +432,14 @@
   }
 
 
+  // Apple Mapas: URLs unificados (iOS 18.4, macOS 15.4 e posteriores), com uma paragem por cada parâmetro waypoint
+  function amaps(paragens) {
+    var ll = function (x) { return x.lat + ',' + x.lng; };
+    return 'https://maps.apple.com/directions?source=' + encodeURIComponent(ll(A)) + '&destination=' + encodeURIComponent(ll(B)) +
+      paragens.map(function (s) { return '&waypoint=' + encodeURIComponent(s.c.p[0] + ',' + s.c.p[1]); }).join('') + '&mode=driving';
+  }
+  // Waze não aceita paragens intermédias numa ligação: uma ligação por etapa
+  function waze(lat, lng) { return 'https://waze.com/ul?ll=' + lat + ',' + lng + '&navigate=yes&utm_source=evmag.pt'; }
   function gmaps(paragens) {
     var ll = function (x) { return x.lat + ',' + x.lng; };
     var w = paragens.slice(0, 9).map(function (s) { return s.c.p[0] + ',' + s.c.p[1]; }).join('|');
@@ -468,7 +476,13 @@
         '<span class="ep-p">' + (r ? eur(r.tot) + (r.ok ? '' : '*') : '—') + '</span></li>';
     }).join('') + '</ol>';
     h += '<p class="ep-note">Chegas ao destino com cerca de ' + Math.max(0, Math.round(socFim * 100)) + '% de bateria' + (paragens.length ? '. Tempo a carregar: cerca de ' + hm(tempoCarga) : '') + '.' + (falta ? ' * Falta somar a energia do teu comercializador nestes postos: indica o preço por kWh no campo Comercializador.' : '') + '</p>';
-    h += '<div class="ep-act"><a class="ep-btn ep-pri" target="_blank" rel="noopener" href="' + gmaps(paragens) + '">Abrir no Google Maps</a></div>';
+    h += '<p class="ep-note" style="margin:14px 0 0;color:#e8edf5;font-weight:600">Enviar a viagem para o telemóvel</p>';
+    h += '<div class="ep-act" style="margin-top:8px"><a class="ep-btn ep-pri" target="_blank" rel="noopener" href="' + gmaps(paragens) + '">Google Maps</a>' +
+      '<a class="ep-btn ep-pri" target="_blank" rel="noopener" href="' + amaps(paragens) + '">Apple Mapas</a></div>';
+    h += '<p class="ep-note" style="margin:12px 0 0">Waze: não aceita paragens numa só ligação, por isso vai etapa a etapa. Abre a primeira e, depois de carregar, a seguinte.</p>';
+    h += '<div class="ep-act" style="margin-top:8px">' + paragens.map(function (s, i) { return '<a class="ep-btn" target="_blank" rel="noopener" href="' + waze(s.c.p[0], s.c.p[1]) + '">Waze: paragem ' + (i + 1) + '</a>'; }).join('') +
+      '<a class="ep-btn" target="_blank" rel="noopener" href="' + waze(B.lat, B.lng) + '">Waze: destino</a></div>';
+    h += '<p class="ep-note">A ligação do Apple Mapas com paragens funciona no iOS 18.4 e no macOS 15.4 ou posteriores.' + (paragens.length > 9 ? ' O Google Maps só recebe as primeiras 9 paragens.' : '') + '</p>';
     $('ep-res').innerHTML = h;
     Array.prototype.forEach.call($('ep-res').querySelectorAll('li[data-i]'), function (li) {
       li.onclick = function () { var s = paragens[+li.dataset.i]; mapa.setView([s.c.p[0], s.c.p[1]], 14); s.mk.openPopup(); };
