@@ -96,7 +96,7 @@
     '<p class="ep-d">Diz de onde partes, para onde vais e com que carro. O planeador escolhe onde carregar (os postos mais baratos, os mais rápidos ou os do teu operador), diz quanto pagas e envia a viagem, com as paragens, para o Google Maps, o Apple Maps ou o Waze.</p>' +
     '<label class="ep-f" for="ep-a">Partida</label><div class="ep-in"><input id="ep-a" autocomplete="off" placeholder="Localidade ou morada"><button class="ep-loc" id="ep-eu" type="button">◎ Onde estou</button><div class="ep-sug" id="ep-sa" hidden></div></div>' +
     '<label class="ep-f" for="ep-b">Destino</label><div class="ep-in"><input id="ep-b" autocomplete="off" placeholder="Localidade ou morada"><div class="ep-sug" id="ep-sb" hidden></div></div>' +
-    '<label class="ep-f" for="ep-car">Carro</label><input id="ep-car" list="ep-cars" placeholder="Escreve a marca ou o modelo" autocomplete="off"><datalist id="ep-cars"></datalist>' +
+    '<label class="ep-f" for="ep-car">Carro</label><div class="ep-in"><input id="ep-car" placeholder="Escreve a marca ou o modelo" autocomplete="off"><div class="ep-sug" id="ep-sc" hidden></div></div>' +
     '<div class="ep-row"><div><label class="ep-f" for="ep-wltp">Autonomia WLTP</label><input id="ep-wltp" inputmode="numeric" placeholder="km"></div>' +
     '<div><label class="ep-f" for="ep-bat">Bateria (kWh)</label><input id="ep-bat" inputmode="decimal" placeholder="kWh"></div>' +
     '<div><label class="ep-f" for="ep-dc">Carga DC (kW)</label><input id="ep-dc" inputmode="numeric" placeholder="kW"></div></div>' +
@@ -139,7 +139,6 @@
   function esperarCarros(n) {
     CARROS = carros();
     if (CARROS.length || n > 25) {
-      $('ep-cars').innerHTML = CARROS.map(function (c) { return '<option value="' + esc(c.name) + '">'; }).join('');
       return;
     }
     setTimeout(function () { esperarCarros(n + 1); }, 200);
@@ -282,6 +281,35 @@
     var w = num($('ep-wltp')), f = num($('ep-fat')) || 80;
     $('ep-real').textContent = w ? 'Autonomia real considerada: ' + km(w * f / 100) + ' (' + f + '% dos ' + km(w) + ' WLTP).' : 'Autonomia real considerada: escolhe o carro ou escreve a autonomia WLTP.';
   }
+  function semAc(t) { return String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9.]+/g, ' ').trim(); }
+  var carSel = -1, carLista = [];
+  function escolherCarro(c) {
+    $('ep-car').value = c.name; $('ep-sc').hidden = true;
+    $('ep-wltp').value = c.range || ''; $('ep-bat').value = c.bat ? String(c.bat).replace('.', ',') : ''; $('ep-dc').value = c.charge || '';
+    atualizarReal();
+    if (!c.bat) msg('A base do EVMag não tem a capacidade da bateria deste carro: escreve-a no campo Bateria.'); else msg('');
+  }
+  function mostrarCarros() {
+    var q = semAc($('ep-car').value), caixa = $('ep-sc');
+    if (!q || !CARROS.length) { caixa.hidden = true; return; }
+    var p = q.split(' ');
+    carLista = CARROS.filter(function (c) { var n = semAc(c.name); return p.every(function (w) { return n.indexOf(w) > -1; }); }).slice(0, 8);
+    carSel = -1;
+    if (!carLista.length) { caixa.innerHTML = '<button type="button" disabled>Não encontrei esse carro na base do EVMag. Escreve os dados à mão.</button>'; caixa.hidden = false; return; }
+    caixa.innerHTML = carLista.map(function (c, i) { return '<button type="button" data-i="' + i + '">' + esc(c.name) + (c.range ? ' <span style="color:#64748B">· ' + c.range + ' km WLTP</span>' : '') + '</button>'; }).join('');
+    caixa.hidden = false;
+  }
+  $('ep-car').addEventListener('input', mostrarCarros);
+  $('ep-car').addEventListener('focus', function () { if ($('ep-car').value) mostrarCarros(); });
+  $('ep-sc').addEventListener('mousedown', function (e) { e.preventDefault(); });
+  $('ep-sc').addEventListener('click', function (e) { var b = e.target.closest('button[data-i]'); if (b) escolherCarro(carLista[+b.dataset.i]); });
+  $('ep-car').addEventListener('keydown', function (e) {
+    var bs = $('ep-sc').querySelectorAll('button[data-i]'); if ($('ep-sc').hidden || !bs.length) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); carSel = (carSel + (e.key === 'ArrowDown' ? 1 : bs.length - 1)) % bs.length; bs.forEach(function (b, i) { b.style.background = i === carSel ? '#eefaf4' : ''; }); }
+    else if (e.key === 'Enter') { e.preventDefault(); escolherCarro(carLista[carSel > -1 ? carSel : 0]); }
+    else if (e.key === 'Escape') { $('ep-sc').hidden = true; }
+  });
+  $('ep-car').addEventListener('blur', function () { setTimeout(function () { $('ep-sc').hidden = true; }, 200); });
   $('ep-car').addEventListener('change', function () {
     var c = CARROS.find(function (x) { return x.name === $('ep-car').value; });
     if (!c) return;
