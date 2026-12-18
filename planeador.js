@@ -307,7 +307,7 @@
     if (!c.bat) falta.push('a capacidade da bateria (campo Bateria)');
     if (!c.charge && !SEM_DC[c.name]) falta.push('a potência de carga DC (campo Carga DC; escreve 0 se o carro não tiver carregamento rápido)');
     if (SEM_DC[c.name]) msg('Esta versão não tem carregamento rápido DC: o planeador só faz viagens que não precisem de parar para carregar.');
-    else msg(falta.length ? 'A base do EVMag não tem ' + falta.join(' nem ') + ' deste carro: confirma na ficha técnica e escreve o valor.' : '');
+    else msg(falta.length ? 'A base do EVMag não tem estes dados deste carro: ' + falta.join('; ') + '. Confirma na ficha técnica e escreve o valor.' : '');
   }
   function mostrarCarros() {
     var q = semAc($('ep-car').value), caixa = $('ep-sc');
