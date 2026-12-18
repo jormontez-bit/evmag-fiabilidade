@@ -94,7 +94,7 @@
   ROOT.innerHTML = '' +
     '<div class="ep-wrap"><div class="ep-side">' +
     '<p class="ep-lab">Ferramenta EVMag</p><h2 class="ep-t">Planeador de viagem</h2>' +
-    '<p class="ep-d">Diz de onde partes, para onde vais e com que carro. O planeador escolhe onde carregar (os postos mais baratos, os mais rápidos ou os do teu operador), diz quanto pagas e envia a viagem, com as paragens, para o Google Maps, o Apple Maps ou o Waze.</p>' +
+    '<p class="ep-d">Partida, destino e carro: o planeador escolhe onde carregar e diz quanto pagas.</p>' +
     '<label class="ep-f" for="ep-a">Partida</label><div class="ep-in"><input id="ep-a" autocomplete="off" placeholder="Localidade ou morada"><button class="ep-loc" id="ep-eu" type="button">◎ Onde estou</button><div class="ep-sug" id="ep-sa" hidden></div></div>' +
     '<label class="ep-f" for="ep-b">Destino</label><div class="ep-in"><input id="ep-b" autocomplete="off" placeholder="Localidade ou morada"><div class="ep-sug" id="ep-sb" hidden></div></div>' +
     '<label class="ep-f" for="ep-car">Carro</label><div class="ep-in"><input id="ep-car" placeholder="Escreve a marca ou o modelo" autocomplete="off"><div class="ep-sug" id="ep-sc" hidden></div></div>' +
@@ -159,9 +159,10 @@
     { n: 'Goldenergy (não cliente de eletricidade)', k: 0.2778, s: 0.1088, f: 'Tarifário Energia Base da Goldenergy para quem não é cliente de eletricidade: 0,2778 €/kWh, a que se somam o preço do posto, o IEC, a tarifa da Mobi.E (0,1088 € por carregamento) e o IVA.' },
     { n: 'Goldenergy (cliente de eletricidade)', k: 0.2222, s: 0.1088, f: 'Tarifário Energia Base da Goldenergy para clientes de eletricidade: 0,2222 €/kWh, a que se somam o preço do posto, o IEC, a tarifa da Mobi.E (0,1088 € por carregamento) e o IVA.' },
     { n: 'Repsol', k: 0.2868, s: 0.1088, f: 'Tarifário Repsol para pessoas singulares, em vigor desde 1/1/2026: energia e redes 0,2868 €/kWh e ativação 0,1088 € por carregamento, sem IVA.' },
-    { n: 'miio (sem subscrição)', k: 0.24, s: 0.1088, f: 'Preço da miio: 0,24 €/kWh, campanha até 31/12/2026, a que se soma a ativação de 0,1088 € por carregamento (tarifa da Mobi.E), sem IVA.' },
+    { n: 'miio (sem subscrição)', ate: '2026-12-31', k: 0.24, s: 0.1088, f: 'Preço da miio: 0,24 €/kWh, campanha até 31/12/2026, a que se soma a ativação de 0,1088 € por carregamento (tarifa da Mobi.E), sem IVA.' },
     { n: 'Outro: escreve o teu', k: null, s: null, f: 'Escreve o preço do teu comercializador sem IVA, como aparece no tarifário.' }
   ];
+  CEMES = CEMES.filter(function (c) { return !c.ate || new Date() <= new Date(c.ate + 'T23:59:59'); }); // tarifários de campanha saem sozinhos no fim do prazo
   function ceme() { var k = num($('ep-ceme')), s = num($('ep-cems')); if (k == null || k < 0) return null; if (k >= 1.5) k = k / 100; return { k: k, s: s != null && s >= 0 ? s : 0 }; }
   $('ep-cem').innerHTML = CEMES.map(function (c, i) { return '<option value="' + i + '">' + esc(c.n) + '</option>'; }).join('');
   function aplicarCeme() {
@@ -181,7 +182,9 @@
     var tx = ivaDe(p);
     return { c: c, min: min, tot: base * (1 + tx), tx: tx, ok: !!ce, t: t };
   }
-  function dcCarro() { return num($('ep-dc')) || 100; }
+  function dcCarro() { var v = num($('ep-dc')); return v == null ? 100 : v; }
+  // versões que a base do EVMag ainda não marca, mas que não têm carregamento rápido DC (confirmado pela marca)
+  var SEM_DC = { 'Renault 5 E-TECH five 95 cv': 1 };
   function pmed(tm) { var kw = tm[1] > 0 && tm[1] <= 1000 ? tm[1] : 50; return Math.min(kw, dcCarro()) * 0.75; }
   // melhor tomada DC (CCS) não avariada de um posto, para E kWh
   var PARAR_ATE = 0.5;
@@ -223,7 +226,7 @@
     }, function () {}, { timeout: 8000, maximumAge: 600000 });
     var dt = function (s) { return s ? new Date(s).toLocaleString('pt-PT', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '?'; };
     ['ep-k1', 'ep-k2', 'ep-k3'].forEach(function (id, i) { $(id).onclick = function () { if (KZ[i]) irPara(KZ[i]); }; });
-    $('ep-met').innerHTML = 'Preços da rede MOBI.E publicados a ' + esc(dt(D.pub)) + '; estado das tomadas de ' + esc(dt(D.nap)) + '. Os preços que a MOBI.E publica para cada tomada são a tarifa do operador do posto. A ferramenta soma-lhe a energia e a ativação do comercializador escolhido, o imposto especial de consumo (0,001 €/kWh) e o IVA (23% no Continente, 22% na Madeira, 16% nos Açores): é o preço de quem carrega com um cartão ou app de comercializador na rede MOBI.E. O pagamento direto no posto (cartão bancário) tem preço próprio, que não está neste ficheiro. O mapa mostra os postos com tomada CCS, com a cor do custo de uma carga de 30 kWh em relação aos postos visíveis. O planeador evita tomadas avariadas, carrega até 80% e chega a cada posto com pelo menos 20%. Consumo real estimado a partir da autonomia WLTP: é uma estimativa, que muda com a velocidade, o frio e o relevo.';
+    $('ep-met').innerHTML = 'Preços da rede MOBI.E publicados a ' + esc(dt(D.pub)) + '; estado das tomadas de ' + esc(new Date(D.nap).toLocaleString('pt-PT', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })) + '. Os preços que a MOBI.E publica para cada tomada são a tarifa do operador do posto. A ferramenta soma-lhe a energia e a ativação do comercializador escolhido, o imposto especial de consumo (0,001 €/kWh) e o IVA (23% no Continente, 22% na Madeira, 16% nos Açores): é o preço de quem carrega com um cartão ou app de comercializador na rede MOBI.E. O pagamento direto no posto (cartão bancário) tem preço próprio, que não está neste ficheiro. O mapa mostra os postos com tomada CCS, com a cor do custo de uma carga de 30 kWh em relação aos postos visíveis. O planeador evita tomadas avariadas, carrega até 80% e chega a cada posto com pelo menos 20%. Consumo real estimado a partir da autonomia WLTP: é uma estimativa, que muda com a velocidade, o frio e o relevo.';
   }
   function colorir() {
     var b = mapa.getBounds().pad(0.05), vis = [];
@@ -289,13 +292,22 @@
     var w = num($('ep-wltp')), f = num($('ep-fat')) || 80;
     $('ep-real').textContent = w ? 'Autonomia real considerada: ' + km(w * f / 100) + ' (' + f + '% dos ' + km(w) + ' WLTP).' : 'Autonomia real considerada: escolhe o carro ou escreve a autonomia WLTP.';
   }
+  function invalidar() {
+    if (!ultimo) return;
+    ultimo = null; camRota && camRota.clearLayers();
+    $('ep-res').innerHTML = '<p class="ep-msg" style="display:block;background:#F2B23322;color:#ffe3a8">Alteraste os dados da viagem. Carrega em Planear viagem para atualizar o percurso e os custos.</p>';
+  }
   function semAc(t) { return String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9.]+/g, ' ').trim(); }
   var carSel = -1, carLista = [];
   function escolherCarro(c) {
     $('ep-car').value = c.name; $('ep-sc').hidden = true;
-    $('ep-wltp').value = c.range || ''; $('ep-bat').value = c.bat ? String(c.bat).replace('.', ',') : ''; $('ep-dc').value = c.charge || '';
-    atualizarReal();
-    if (!c.bat) msg('A base do EVMag não tem a capacidade da bateria deste carro: escreve-a no campo Bateria.'); else msg('');
+    $('ep-wltp').value = c.range || ''; $('ep-bat').value = c.bat ? String(c.bat).replace('.', ',') : ''; $('ep-dc').value = SEM_DC[c.name] ? '0' : (c.charge || '');
+    atualizarReal(); invalidar();
+    var falta = [];
+    if (!c.bat) falta.push('a capacidade da bateria (campo Bateria)');
+    if (!c.charge && !SEM_DC[c.name]) falta.push('a potência de carga DC (campo Carga DC; escreve 0 se o carro não tiver carregamento rápido)');
+    if (SEM_DC[c.name]) msg('Esta versão não tem carregamento rápido DC: o planeador só faz viagens que não precisem de parar para carregar.');
+    else msg(falta.length ? 'A base do EVMag não tem ' + falta.join(' nem ') + ' deste carro: confirma na ficha técnica e escreve o valor.' : '');
   }
   function mostrarCarros() {
     var q = semAc($('ep-car').value), caixa = $('ep-sc');
@@ -326,6 +338,7 @@
     if (!c.bat) msg('A base do EVMag não tem a capacidade da bateria deste carro: escreve-a no campo Bateria.'); else msg('');
   });
   ['ep-wltp', 'ep-fat'].forEach(function (id) { $(id).addEventListener('input', atualizarReal); });
+  ['ep-wltp', 'ep-bat', 'ep-dc', 'ep-soc', 'ep-fat', 'ep-a', 'ep-b'].forEach(function (id) { $(id).addEventListener('input', invalidar); });
 
   /* ---------- moradas ---------- */
   function autocompletar(inp, caixa, definir) {
@@ -367,6 +380,7 @@
     if (!A || !B) { msg('Escolhe a partida e o destino na lista que aparece ao escrever.'); return; }
     var wltp = num($('ep-wltp')), bat = num($('ep-bat')), soc0 = (num($('ep-soc')) || 90) / 100, fat = (num($('ep-fat')) || 80) / 100;
     if (!wltp || !bat) { msg('Falta a autonomia WLTP ou a bateria do carro.'); return; }
+    if (num($('ep-dc')) == null) { msg('Falta a potência de carga DC do carro: vê na ficha técnica e escreve-a no campo Carga DC (0 se não tiver carregamento rápido).'); $('ep-dc').focus(); return; }
     if (soc0 <= MIN_SOC || soc0 > 1) { msg('A bateria à partida tem de estar entre 21% e 100%.'); return; }
     var Rk = wltp * fat; // autonomia real com bateria cheia
     var bt = $('ep-go'); bt.disabled = true; bt.textContent = 'A calcular…';
@@ -387,6 +401,12 @@
     var L0 = rota.linha, cum = [0];
     for (var i = 1; i < L0.length; i++) cum.push(cum[i - 1] + hav(L0[i - 1][1], L0[i - 1][0], L0[i][1], L0[i][0]));
     var D_ = cum[cum.length - 1] || rota.km;
+    if (dcCarro() < 1) {
+      var fimSoc = soc0 - D_ / Rk;
+      if (fimSoc >= MIN_SOC) desenhar(rota, [], D_, fimSoc, null, '');
+      else desenhar(rota, [], D_, 0, 'Este carro não tem carregamento rápido CCS e a viagem precisa de pelo menos uma paragem para carregar. O planeador ainda não contempla carregamentos em corrente alternada.');
+      return;
+    }
     // amostra da linha (um ponto a cada ~0,5 km)
     var am = [], ult = -1;
     for (i = 0; i < L0.length; i++) if (cum[i] - ult >= 0.5 || i === L0.length - 1) { am.push([L0[i][1], L0[i][0], cum[i]]); ult = cum[i]; }
@@ -522,7 +542,7 @@
     paragens.forEach(function (s) { if (s.r) { if (s.r.ok) total += s.r.tot; else falta = true; tempoCarga += s.r.min; } });
     var h = '<div class="ep-kpi">' +
       '<div><b>' + km(D_) + '</b><span>distância</span></div>' +
-      '<div><b>' + hm(rota.minutos) + '</b><span>a conduzir</span></div>' +
+      '<div><b>' + hm(rota.minutos + tempoCarga) + '</b><span>tempo total, com ' + hm(rota.minutos) + ' a conduzir</span></div>' +
       '<div><b>' + paragens.length + '</b><span>' + (paragens.length === 1 ? 'paragem para carregar' : 'paragens para carregar') + '</span></div>' +
       '<div class="ep-c"><b>' + eur(total) + (falta ? ' +' : '') + '</b><span>custo das cargas</span></div></div>';
     if (falha) h += '<p class="ep-msg" style="display:block">' + esc(falha) + '</p>';
@@ -537,6 +557,7 @@
         '<span class="ep-p">' + (r ? eur(r.tot) + (r.ok ? '' : '*') : '—') + '</span></li>';
     }).join('') + '</ol>';
     h += '<p class="ep-note">Chegas ao destino com cerca de ' + Math.max(0, Math.round(socFim * 100)) + '% de bateria' + (paragens.length ? '. Tempo a carregar: cerca de ' + hm(tempoCarga) : '') + '.' + (falta ? ' * Falta somar a energia do teu comercializador nestes postos: indica o preço por kWh no campo Comercializador.' : '') + '</p>';
+    if (paragens.length) h += '<p class="ep-note">Estado das tomadas na última leitura da MOBI.E (' + esc(dt(D.nap)) + '). A disponibilidade pode mudar até chegares.</p>';
     var aoMin = paragens.filter(function (s) { return s.r && s.r.t && s.r.t[1] > 0; });
     if (aoMin.length) h += '<p class="ep-note">' + (aoMin.length === 1 && paragens.length > 1 ? 'Um dos postos cobra' : (aoMin.length === 1 ? 'O posto cobra' : 'Há postos que cobram')) + ' ao minuto: o custo conta com o carro a carregar, em média, a 75% da potência do posto ou do carro (a mais baixa). Com frio ou com a bateria mais cheia, o carro carrega mais devagar e pagas mais.</p>';
     h += '<p class="ep-note" style="margin:14px 0 0;color:#e8edf5;font-weight:600">Enviar a viagem para o telemóvel</p>';
