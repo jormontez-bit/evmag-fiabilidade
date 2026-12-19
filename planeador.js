@@ -475,7 +475,7 @@
         var qx = ax + t * dx - px, qy = ay + t * dy - py, d = Math.sqrt(qx * qx + qy * qy) * 111.2;
         if (!best || d < best.d) best = { d: d, k: k, esq: dx * (py - ay) - dy * (px - ax) > 0 };
       }
-      return !!(best && best.d < 0.25 && best.esq && emAuto(best.k));
+      return !!(best && best.d < 0.15 && best.esq && emAuto(best.k)); // até 150 m: as áreas de serviço ficam junto à faixa
     }
     var minLa = 90, maxLa = -90, minLo = 180, maxLo = -180;
     am.forEach(function (a) { minLa = Math.min(minLa, a[0]); maxLa = Math.max(maxLa, a[0]); minLo = Math.min(minLo, a[1]); maxLo = Math.max(maxLo, a[1]); });
