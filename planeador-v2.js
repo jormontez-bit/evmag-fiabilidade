@@ -167,6 +167,7 @@
     '#evmag-planeador.ep-mstreito .ep-row{grid-template-columns:minmax(0,1fr)!important;gap:0}' +
     '#evmag-planeador.ep-mstreito .ep-side{padding:18px}' +
     '#evmag-planeador.ep-mstreito .ep-bil{grid-template-columns:minmax(0,1fr)}#evmag-planeador.ep-mstreito .ep-bil ul{justify-self:start;text-align:left}' +
+    '#evmag-planeador .ep-msg.ep-info{background:#E7F7EF;color:#03784a}' +
     '#evmag-planeador .ep-leg{flex-wrap:wrap;max-width:calc(100% - 20px)}' +
     '#evmag-planeador .ep-envio h3{font:800 16px Montserrat,Inter,sans-serif;color:var(--asf);margin:0 0 10px}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
@@ -213,7 +214,7 @@
     ROOT.classList.toggle('ep-estreito', w < 820); ROOT.classList.toggle('ep-mstreito', w < 520);
     if (mapa) mapa.invalidateSize();
   }).observe(ROOT);
-  function msg(t) { var m = $('ep-msg'); m.textContent = t || ''; m.style.display = t ? 'block' : 'none'; }
+  function msg(t, info) { var m = $('ep-msg'); m.textContent = t || ''; m.style.display = t ? 'block' : 'none'; m.classList.toggle('ep-info', !!info); }
 
   /* ---------- carregar Leaflet, preços e carros ---------- */
   function script(src) { return new Promise(function (ok, ko) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ko; document.head.appendChild(s); }); }
@@ -425,7 +426,7 @@
     if (g.A && g.A.lat) { A = g.A; $('ep-a').value = g.A.nome; }
     if (g.B && g.B.lat) { B = g.B; $('ep-b').value = g.B.nome; }
     atualizarReal();
-    if (g.car) msg('Repusemos o teu carro, o cartão e a última viagem. Muda o que quiseres e carrega em Planear viagem.');
+    if (g.car) msg('Repusemos o teu carro, o cartão e a última viagem. Muda o que quiseres e carrega em Planear viagem.', true);
   }
   function invalidar() {
     if (!ultimo) return;
