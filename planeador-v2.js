@@ -164,6 +164,9 @@
     '#evmag-planeador .ep-btn{border:1px solid #CBD5E1;color:var(--asf);border-radius:14px;min-height:48px}' +
     '#evmag-planeador .ep-btn.ep-pri{color:#fff}' +
     '#evmag-planeador .ep-envio{margin-top:18px;padding:16px;border-radius:16px;background:var(--fi)}' +
+    '#evmag-planeador.ep-mstreito .ep-row{grid-template-columns:minmax(0,1fr)!important;gap:0}' +
+    '#evmag-planeador.ep-mstreito .ep-side{padding:18px}' +
+    '#evmag-planeador.ep-mstreito .ep-bil{grid-template-columns:minmax(0,1fr)}#evmag-planeador.ep-mstreito .ep-bil ul{justify-self:start;text-align:left}' +
     '#evmag-planeador .ep-envio h3{font:800 16px Montserrat,Inter,sans-serif;color:var(--asf);margin:0 0 10px}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   var lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = LEAF + 'leaflet.min.css'; document.head.appendChild(lk);
