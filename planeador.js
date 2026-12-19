@@ -109,13 +109,14 @@
     '<label class="ep-f" for="ep-car">Carro</label><div class="ep-in"><input id="ep-car" placeholder="Escreve a marca ou o modelo" autocomplete="off"><div class="ep-sug" id="ep-sc" hidden></div></div>' +
     '<div class="ep-row" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><label class="ep-f" for="ep-soc">Bateria à partida (%)</label><input id="ep-soc" inputmode="numeric" value="90"></div>' +
     '<div><label class="ep-f" for="ep-crit">Paragens</label><select id="ep-crit"><option value="barato">As mais baratas</option><option value="rapido">As mais rápidas</option></select></div></div>' +
-    '<details class="ep-mais" id="ep-mais"><summary>Mais opções: dados do carro, cartão de carregamento e operador</summary>' +
+    '<label class="ep-f" for="ep-cem">Cartão de carregamento</label><select id="ep-cem"></select>' +
+    '<details class="ep-mais" id="ep-mais"><summary>Mais opções: dados do carro, preços do cartão e operador</summary>' +
     '<div class="ep-row"><div><label class="ep-f" for="ep-wltp">Autonomia oficial (km)</label><input id="ep-wltp" inputmode="numeric" placeholder="km"></div>' +
     '<div><label class="ep-f" for="ep-bat">Bateria (kWh)</label><input id="ep-bat" inputmode="decimal" placeholder="kWh"></div>' +
     '<div><label class="ep-f" for="ep-dc">Carga rápida máx. (kW)</label><input id="ep-dc" inputmode="numeric" placeholder="kW"></div></div>' +
     '<label class="ep-f" for="ep-fat">Autonomia em estrada (% da oficial)</label><input id="ep-fat" inputmode="numeric" value="80">' +
     '<p class="ep-note" id="ep-real">Autonomia em estrada considerada: escolhe o carro.</p>' +
-    '<label class="ep-f" for="ep-cem">Cartão de carregamento</label><select id="ep-cem"></select>' +
+    '<label class="ep-f">Preços do cartão</label>' +
     '<div class="ep-row" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><label class="ep-f" for="ep-ceme">Energia do cartão (€/kWh, sem IVA)</label><input id="ep-ceme" inputmode="decimal"></div>' +
     '<div><label class="ep-f" for="ep-cems">Por carregamento (€, sem IVA)</label><input id="ep-cems" inputmode="decimal"></div></div>' +
     '<p class="ep-note" id="ep-cemn"></p>' +
@@ -188,6 +189,8 @@
     if (mapa) colorir();
   }
   $('ep-cem').addEventListener('change', aplicarCeme);
+  // "Outro": abre as opções para o leitor escrever os preços do seu cartão
+  $('ep-cem').addEventListener('change', function () { if (CEMES[+$('ep-cem').value].k == null) { $('ep-mais').open = true; $('ep-ceme').focus(); } });
   ['ep-ceme', 'ep-cems'].forEach(function (id) { $(id).addEventListener('input', function () { $('ep-cem').value = String(CEMES.length - 1); $('ep-cemn').textContent = CEMES[CEMES.length - 1].f; if (mapa) colorir(); }); });
   aplicarCeme();
   // custo de E kWh numa tomada; pw = potência média da carga (kW)
