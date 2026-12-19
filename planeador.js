@@ -39,6 +39,10 @@
     '#evmag-planeador .ep-in{position:relative}' +
     '#evmag-planeador input,#evmag-planeador select{width:100%;height:44px;border-radius:10px;border:1px solid #ffffff26;background:#ffffff0f;color:#fff;padding:0 12px;font-size:16px}' +
     '#evmag-planeador input::placeholder{color:#7f8da5}' +
+    '#evmag-planeador .ep-mais{margin:14px 0 4px;border:1px solid #2a3850;border-radius:10px;padding:0 12px}' +
+    '#evmag-planeador .ep-mais>summary,#evmag-planeador .ep-calc>summary{cursor:pointer;color:#cfe1f7;font-size:13px;font-weight:600;padding:11px 0;list-style:revert}' +
+    '#evmag-planeador .ep-mais[open]{padding-bottom:12px}' +
+    '#evmag-planeador .ep-calc{margin:6px 0 0}#evmag-planeador .ep-calc>summary{font-weight:500;color:#9fb0c8;padding:6px 0}' +
     '#evmag-planeador .ep-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}' +
     '#evmag-planeador .ep-sug{position:absolute;left:0;right:0;top:46px;z-index:1000;background:#fff;color:#0F172A;border-radius:10px;box-shadow:0 10px 30px #0006;overflow:hidden}' +
     '#evmag-planeador .ep-sug button{display:block;width:100%;text-align:left;border:0;background:#fff;padding:10px 12px;font-size:15px;cursor:pointer;min-height:44px}' +
@@ -98,18 +102,20 @@
     '<label class="ep-f" for="ep-a">Partida</label><div class="ep-in"><input id="ep-a" autocomplete="off" placeholder="Localidade ou morada"><button class="ep-loc" id="ep-eu" type="button">◎ Onde estou</button><div class="ep-sug" id="ep-sa" hidden></div></div>' +
     '<label class="ep-f" for="ep-b">Destino</label><div class="ep-in"><input id="ep-b" autocomplete="off" placeholder="Localidade ou morada"><div class="ep-sug" id="ep-sb" hidden></div></div>' +
     '<label class="ep-f" for="ep-car">Carro</label><div class="ep-in"><input id="ep-car" placeholder="Escreve a marca ou o modelo" autocomplete="off"><div class="ep-sug" id="ep-sc" hidden></div></div>' +
-    '<div class="ep-row"><div><label class="ep-f" for="ep-wltp">Autonomia WLTP</label><input id="ep-wltp" inputmode="numeric" placeholder="km"></div>' +
-    '<div><label class="ep-f" for="ep-bat">Bateria (kWh)</label><input id="ep-bat" inputmode="decimal" placeholder="kWh"></div>' +
-    '<div><label class="ep-f" for="ep-dc">Carga DC (kW)</label><input id="ep-dc" inputmode="numeric" placeholder="kW"></div></div>' +
     '<div class="ep-row" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><label class="ep-f" for="ep-soc">Bateria à partida (%)</label><input id="ep-soc" inputmode="numeric" value="90"></div>' +
-    '<div><label class="ep-f" for="ep-fat">Autonomia real (% do WLTP)</label><input id="ep-fat" inputmode="numeric" value="80"></div></div>' +
-    '<label class="ep-f" for="ep-cem">Cartão de carregamento (comercializador)</label><select id="ep-cem"></select>' +
-    '<div class="ep-row" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><label class="ep-f" for="ep-ceme">Energia, €/kWh sem IVA</label><input id="ep-ceme" inputmode="decimal"></div>' +
-    '<div><label class="ep-f" for="ep-cems">Por carregamento, € sem IVA</label><input id="ep-cems" inputmode="decimal"></div></div>' +
+    '<div><label class="ep-f" for="ep-crit">Paragens</label><select id="ep-crit"><option value="barato">As mais baratas</option><option value="rapido">As mais rápidas</option></select></div></div>' +
+    '<details class="ep-mais" id="ep-mais"><summary>Mais opções: dados do carro, cartão de carregamento e operador</summary>' +
+    '<div class="ep-row"><div><label class="ep-f" for="ep-wltp">Autonomia oficial (km)</label><input id="ep-wltp" inputmode="numeric" placeholder="km"></div>' +
+    '<div><label class="ep-f" for="ep-bat">Bateria (kWh)</label><input id="ep-bat" inputmode="decimal" placeholder="kWh"></div>' +
+    '<div><label class="ep-f" for="ep-dc">Carga rápida máx. (kW)</label><input id="ep-dc" inputmode="numeric" placeholder="kW"></div></div>' +
+    '<label class="ep-f" for="ep-fat">Autonomia em estrada (% da oficial)</label><input id="ep-fat" inputmode="numeric" value="80">' +
+    '<p class="ep-note" id="ep-real">Autonomia em estrada considerada: escolhe o carro.</p>' +
+    '<label class="ep-f" for="ep-cem">Cartão de carregamento</label><select id="ep-cem"></select>' +
+    '<div class="ep-row" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><label class="ep-f" for="ep-ceme">Energia do cartão (€/kWh, sem IVA)</label><input id="ep-ceme" inputmode="decimal"></div>' +
+    '<div><label class="ep-f" for="ep-cems">Por carregamento (€, sem IVA)</label><input id="ep-cems" inputmode="decimal"></div></div>' +
     '<p class="ep-note" id="ep-cemn"></p>' +
-    '<p class="ep-note" id="ep-real">Autonomia real considerada: escolhe o carro.</p>' +
-    '<div class="ep-row" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><label class="ep-f" for="ep-crit">Escolher paragens</label><select id="ep-crit"><option value="barato">As mais baratas</option><option value="rapido">As mais rápidas</option></select></div>' +
-    '<div><label class="ep-f" for="ep-op">Operador</label><select id="ep-op"><option value="">Qualquer operador</option></select></div></div>' +
+    '<label class="ep-f" for="ep-op">Operador dos postos</label><select id="ep-op"><option value="">Qualquer operador</option></select>' +
+    '</details>' +
     '<button class="ep-go" id="ep-go" type="button">Planear viagem</button>' +
     '<div class="ep-msg" id="ep-msg" role="status"></div>' +
     '<div class="ep-res" id="ep-res"></div>' +
@@ -222,6 +228,7 @@
     var cont = {}; D.p.forEach(function (p) { if (p[5].some(function (t) { return t[0] === 1; })) cont[D.ops[p[2]]] = (cont[D.ops[p[2]]] || 0) + 1; });
     $('ep-op').innerHTML = '<option value="">Qualquer operador</option>' + Object.keys(cont).filter(function (o) { return cont[o] >= 5; }).sort(function (a, b) { return cont[b] - cont[a]; }).map(function (o) { return '<option value="' + esc(o) + '">' + esc(nice(o)) + ' (' + cont[o] + ' postos)</option>'; }).join('');
     mapa.on('moveend', colorir); colorir();
+    repor();
     // abre na zona onde o leitor está (se autorizar) e usa esse ponto como partida
     if (navigator.geolocation) navigator.geolocation.getCurrentPosition(function (pos) {
       if (rotaAtual) return;
@@ -299,7 +306,31 @@
   /* ---------- carro ---------- */
   function atualizarReal() {
     var w = num($('ep-wltp')), f = num($('ep-fat')) || 80;
-    $('ep-real').textContent = w ? 'Autonomia real considerada: ' + km(w * f / 100) + ' (' + f + '% dos ' + km(w) + ' WLTP).' : 'Autonomia real considerada: escolhe o carro ou escreve a autonomia WLTP.';
+    $('ep-real').textContent = w ? 'Autonomia em estrada considerada: ' + km(w * f / 100) + ' (' + f + '% dos ' + km(w) + ' WLTP).' : 'Autonomia em estrada considerada: escolhe o carro ou escreve a autonomia WLTP.';
+  }
+  // preferências e última viagem guardadas só neste browser (sem conta)
+  var CHAVE = 'evmag-planeador-v1';
+  function guardar(comViagem) {
+    try {
+      var g = { car: $('ep-car').value, wltp: $('ep-wltp').value, bat: $('ep-bat').value, dc: $('ep-dc').value, soc: $('ep-soc').value, fat: $('ep-fat').value,
+        cem: (CEMES[+$('ep-cem').value] || {}).n, ceme: $('ep-ceme').value, cems: $('ep-cems').value, crit: $('ep-crit').value, op: $('ep-op').value };
+      var ant = JSON.parse(localStorage.getItem(CHAVE) || '{}');
+      g.A = comViagem && A && A.nome !== 'A minha localização' ? A : ant.A; g.B = comViagem && B ? B : ant.B;
+      localStorage.setItem(CHAVE, JSON.stringify(g));
+    } catch (e) {}
+  }
+  function repor() {
+    var g; try { g = JSON.parse(localStorage.getItem(CHAVE) || 'null'); } catch (e) { g = null; }
+    if (!g) return;
+    ['car', 'wltp', 'bat', 'dc', 'soc', 'fat'].forEach(function (k) { if (g[k] != null && g[k] !== '') $({ car: 'ep-car', wltp: 'ep-wltp', bat: 'ep-bat', dc: 'ep-dc', soc: 'ep-soc', fat: 'ep-fat' }[k]).value = g[k]; });
+    var ci = CEMES.findIndex(function (c) { return c.n === g.cem; });
+    if (ci > -1) { $('ep-cem').value = String(ci); aplicarCeme(); if (CEMES[ci].k == null) { $('ep-ceme').value = g.ceme || ''; $('ep-cems').value = g.cems || ''; } }
+    if (g.crit) $('ep-crit').value = g.crit;
+    if (g.op && [].some.call($('ep-op').options, function (o) { return o.value === g.op; })) $('ep-op').value = g.op;
+    if (g.A && g.A.lat) { A = g.A; $('ep-a').value = g.A.nome; }
+    if (g.B && g.B.lat) { B = g.B; $('ep-b').value = g.B.nome; }
+    atualizarReal();
+    if (g.car) msg('Repusemos o teu carro, o cartão e a última viagem. Muda o que quiseres e carrega em Planear viagem.');
   }
   function invalidar() {
     if (!ultimo) return;
@@ -311,12 +342,13 @@
   function escolherCarro(c) {
     $('ep-car').value = c.name; $('ep-sc').hidden = true;
     $('ep-wltp').value = c.range || ''; $('ep-bat').value = c.bat ? String(c.bat).replace('.', ',') : ''; $('ep-dc').value = SEM_DC[c.name] ? '0' : (c.charge || '');
-    atualizarReal(); invalidar();
+    atualizarReal(); invalidar(); guardar(false);
     var falta = [];
-    if (!c.bat) falta.push('a capacidade da bateria (campo Bateria)');
-    if (!c.charge && !SEM_DC[c.name]) falta.push('a potência de carga DC (campo Carga DC; escreve 0 se o carro não tiver carregamento rápido)');
+    if (!c.bat) falta.push('a capacidade da bateria (kWh)');
+    if (!c.charge && !SEM_DC[c.name]) falta.push('a potência máxima de carga rápida (kW; 0 se não tiver carregamento rápido)');
+    if (falta.length) $('ep-mais').open = true;
     if (SEM_DC[c.name]) msg('Esta versão não tem carregamento rápido DC: o planeador só faz viagens que não precisem de parar para carregar.');
-    else msg(falta.length ? 'A base do EVMag não tem estes dados deste carro: ' + falta.join('; ') + '. Confirma na ficha técnica e escreve o valor.' : '');
+    else msg(falta.length ? 'Falta-nos ' + falta.join(' e ') + ' deste carro. Vê na ficha técnica e escreve em Mais opções, abaixo.' : '');
   }
   function mostrarCarros() {
     var q = semAc($('ep-car').value), caixa = $('ep-sc');
@@ -386,10 +418,15 @@
 
   $('ep-go').onclick = function () {
     msg('');
-    if (!A || !B) { msg('Escolhe a partida e o destino na lista que aparece ao escrever.'); return; }
+    if (!A && !B) { msg('Escolhe a partida e o destino na lista que aparece ao escrever.'); $('ep-a').focus(); return; }
+    if (!A) { msg('Escolhe a partida na lista que aparece ao escrever.'); $('ep-a').focus(); return; }
+    if (!B) { msg('Escolhe o destino na lista que aparece ao escrever.'); $('ep-b').focus(); return; }
+    if (!$('ep-car').value.trim() && !num($('ep-wltp'))) { msg('Escolhe o carro na lista que aparece ao escrever.'); $('ep-car').focus(); return; }
     var wltp = num($('ep-wltp')), bat = num($('ep-bat')), soc0 = (num($('ep-soc')) || 90) / 100, fat = (num($('ep-fat')) || 80) / 100;
-    if (!wltp || !bat) { msg('Falta a autonomia WLTP ou a bateria do carro.'); return; }
-    if (num($('ep-dc')) == null) { msg('Falta a potência de carga DC do carro: vê na ficha técnica e escreve-a no campo Carga DC (0 se não tiver carregamento rápido).'); $('ep-dc').focus(); return; }
+    function falta(id, t) { $('ep-mais').open = true; msg(t); $(id).focus(); }
+    if (!wltp) { falta('ep-wltp', 'Falta a autonomia oficial do carro, em quilómetros: escreve-a em Mais opções (vem na ficha técnica).'); return; }
+    if (!bat) { falta('ep-bat', 'Falta a capacidade da bateria do carro, em kWh: escreve-a em Mais opções (vem na ficha técnica).'); return; }
+    if (num($('ep-dc')) == null) { falta('ep-dc', 'Falta a potência máxima de carga rápida do carro, em kW: escreve-a em Mais opções (vem na ficha técnica; 0 se o carro não tiver carregamento rápido).'); return; }
     if (soc0 <= MIN_SOC || soc0 > 1) { msg('A bateria à partida tem de estar entre 21% e 100%.'); return; }
     var Rk = wltp * fat; // autonomia real com bateria cheia
     var bt = $('ep-go'); bt.disabled = true; bt.textContent = 'A calcular…';
@@ -556,8 +593,8 @@
       '<div class="ep-c"><b>' + eur(total) + (falta ? ' +' : '') + '</b><span>custo das cargas</span></div></div>';
     if (falha) h += '<p class="ep-msg" style="display:block">' + esc(falha) + '</p>';
     if (aviso) h += '<p class="ep-msg" style="display:block;background:#F2B23322;color:#ffe3a8">' + esc(aviso) + '</p>';
-    var cr = $('ep-crit').value, op = $('ep-op').value;
-    h += '<p class="ep-note" style="margin:0 0 10px">Paragens escolhidas para ' + (cr === 'rapido' ? 'perder menos tempo a carregar' : 'gastar menos') + (op ? ', em postos ' + esc(nice(op)) : '') + '.</p>';
+    var cr = $('ep-crit').value, op = $('ep-op').value, cal = [];
+    cal.push('Paragens escolhidas para ' + (cr === 'rapido' ? 'perder menos tempo a carregar' : 'gastar menos') + (op ? ', em postos ' + esc(nice(op)) : '') + '. Chegas a cada paragem com pelo menos 20% e carregas até 80%.');
     h += '<ol class="ep-st">' + paragens.map(function (s, i) {
       var p = s.c.p, r = s.r;
       return '<li data-i="' + i + '"><span class="ep-n">' + (i + 1) + '</span><span><b>' + esc(nice(D.ops[p[2]])) + ', ' + esc(D.mun[p[3]]) + '</b>' +
@@ -565,18 +602,24 @@
         '<small>' + Math.round(s.E) + ' kWh' + (r ? ' · cerca de ' + Math.round(r.min) + ' min · posto de ' + Math.round(r.kw) + ' kW · ' + (r.tm[3] === 3 ? '<span style="color:#F2B233">estado desconhecido</span>' : EST[r.tm[3]]) : '') + '</small></span>' +
         '<span class="ep-p">' + (r ? eur(r.tot) + (r.ok ? '' : '*') : '—') + '</span></li>';
     }).join('') + '</ol>';
-    h += '<p class="ep-note">Chegas ao destino com cerca de ' + Math.max(0, Math.round(socFim * 100)) + '% de bateria' + (paragens.length ? '. Tempo a carregar: cerca de ' + hm(tempoCarga) : '') + '.' + (falta ? ' * Falta somar a energia do teu comercializador nestes postos: indica o preço por kWh no campo Comercializador.' : '') + '</p>';
-    if (paragens.length) h += '<p class="ep-note">Estado das tomadas na última leitura da MOBI.E (' + esc(new Date(D.nap).toLocaleString('pt-PT', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })) + '). A disponibilidade pode mudar até chegares.</p>';
+    var cartao = CEMES[+$('ep-cem').value] || {};
+    h += '<p class="ep-note">Chegas ao destino com cerca de ' + Math.max(0, Math.round(socFim * 100)) + '% de bateria' + (paragens.length ? '. Preços com o cartão ' + esc(cartao.k != null ? cartao.n : 'que indicaste') + ' e IVA' : '') + '.' + (falta ? ' * Falta somar a energia do teu cartão nestes postos: indica o preço por kWh em Mais opções.' : '') + '</p>';
+    if (paragens.length) cal.push('Tempo a carregar: cerca de ' + hm(tempoCarga) + '.');
+    if (paragens.length) cal.push('Estado das tomadas na última leitura da MOBI.E (' + esc(new Date(D.nap).toLocaleString('pt-PT', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })) + '). A disponibilidade pode mudar até chegares.');
     var aoMin = paragens.filter(function (s) { return s.r && s.r.t && s.r.t[1] > 0; });
-    if (aoMin.length) h += '<p class="ep-note">' + (aoMin.length === 1 && paragens.length > 1 ? 'Um dos postos cobra' : (aoMin.length === 1 ? 'O posto cobra' : 'Há postos que cobram')) + ' ao minuto: o custo conta com o carro a carregar, em média, a 75% da potência do posto ou do carro (a mais baixa). Com frio ou com a bateria mais cheia, o carro carrega mais devagar e pagas mais.</p>';
+    if (aoMin.length) cal.push((aoMin.length === 1 && paragens.length > 1 ? 'Um dos postos cobra' : (aoMin.length === 1 ? 'O posto cobra' : 'Há postos que cobram')) + ' ao minuto: o custo conta com o carro a carregar, em média, a 75% da potência do posto ou do carro (a mais baixa). Com frio ou com a bateria mais cheia, o carro carrega mais devagar e pagas mais.');
+    if (paragens.length) cal.push('Custo de cada carga: preço do posto publicado pela MOBI.E, mais a energia e a ativação do cartão, mais o IEC, com IVA. A app do teu cartão pode mostrar descontos que aqui não entram.');
+    cal.push('A ligação do Apple Maps com paragens funciona no iOS 18.4 e no macOS 15.4 ou posteriores.' + (paragens.length > 9 ? ' O Google Maps só recebe as primeiras 9 paragens.' : ''));
+    var calHtml = '<details class="ep-calc"><summary>Como calculámos</summary>' + cal.map(function (t) { return '<p class="ep-note">' + t + '</p>'; }).join('') + '</details>';
     h += '<p class="ep-note" style="margin:14px 0 0;color:#e8edf5;font-weight:600">Enviar a viagem para o telemóvel</p>';
     h += '<div class="ep-act" style="margin-top:8px"><a class="ep-btn ep-pri" target="_blank" rel="noopener" href="' + gmaps(paragens) + '">Google Maps</a>' +
       '<a class="ep-btn ep-pri" target="_blank" rel="noopener" href="' + amaps(paragens) + '">Apple Maps</a></div>';
-    h += '<p class="ep-note" style="margin:12px 0 0">Waze: não aceita paragens numa só ligação, por isso vai etapa a etapa. Abre a primeira e, depois de carregar, a seguinte.</p>';
+    h += '<p class="ep-note" style="margin:12px 0 0">Waze: uma etapa de cada vez (o Waze não aceita paragens). Depois de carregar, volta aqui e abre a seguinte.</p>';
     h += '<div class="ep-act" style="margin-top:8px">' + paragens.map(function (s, i) { return '<a class="ep-btn" target="_blank" rel="noopener" href="' + waze(s.c.p[0], s.c.p[1]) + '">Waze: paragem ' + (i + 1) + '</a>'; }).join('') +
       '<a class="ep-btn" target="_blank" rel="noopener" href="' + waze(B.lat, B.lng) + '">Waze: destino</a></div>';
-    h += '<p class="ep-note">A ligação do Apple Maps com paragens funciona no iOS 18.4 e no macOS 15.4 ou posteriores.' + (paragens.length > 9 ? ' O Google Maps só recebe as primeiras 9 paragens.' : '') + '</p>';
+    h += calHtml;
     $('ep-res').innerHTML = h;
+    guardar(true);
     try { var y = $('ep-res').getBoundingClientRect().top; if (y > window.innerHeight * 0.6 || y < 0) $('ep-res').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
     Array.prototype.forEach.call($('ep-res').querySelectorAll('li[data-i]'), function (li) {
       li.onclick = function () { var s = paragens[+li.dataset.i]; mapa.setView([s.c.p[0], s.c.p[1]], 14); s.mk.openPopup(); };
