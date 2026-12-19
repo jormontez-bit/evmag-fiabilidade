@@ -167,6 +167,7 @@
     '#evmag-planeador.ep-mstreito .ep-row{grid-template-columns:minmax(0,1fr)!important;gap:0}' +
     '#evmag-planeador.ep-mstreito .ep-side{padding:18px}' +
     '#evmag-planeador.ep-mstreito .ep-bil{grid-template-columns:minmax(0,1fr)}#evmag-planeador.ep-mstreito .ep-bil ul{justify-self:start;text-align:left}' +
+    '#evmag-planeador .ep-leg{flex-wrap:wrap;max-width:calc(100% - 20px)}' +
     '#evmag-planeador .ep-envio h3{font:800 16px Montserrat,Inter,sans-serif;color:var(--asf);margin:0 0 10px}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   var lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = LEAF + 'leaflet.min.css'; document.head.appendChild(lk);
@@ -182,6 +183,7 @@
     '<div class="ep-row" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><label class="ep-f" for="ep-soc">Bateria à partida (%)</label><div class="ep-sl"><input id="ep-soc" type="range" min="20" max="100" step="5" value="90" aria-label="Bateria à partida"><output id="ep-socv">90%</output></div></div>' +
     '<div><label class="ep-f" for="ep-crit">Paragens</label><select id="ep-crit"><option value="barato">As mais baratas</option><option value="rapido">As mais rápidas</option></select></div></div>' +
     '<label class="ep-f" for="ep-cem">Cartão de carregamento</label><select id="ep-cem"></select>' +
+    '<div id="ep-outro" hidden><label class="ep-f" for="ep-cemnome">Nome do teu cartão (opcional)</label><input id="ep-cemnome" maxlength="40" placeholder="Por exemplo, EDP, Galp, Iberdrola"></div>' +
     '<div class="ep-row" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><label class="ep-f" for="ep-ceme">Energia do cartão (€/kWh, com IVA)</label><input id="ep-ceme" inputmode="decimal"></div>' +
     '<div><label class="ep-f" for="ep-cems">Por carregamento (€, com IVA)</label><input id="ep-cems" inputmode="decimal"></div></div>' +
     '<p class="ep-note" id="ep-cemv" style="margin:6px 0 0"></p>' +
@@ -197,7 +199,7 @@
     '<button class="ep-go" id="ep-go" type="button">Planear viagem</button>' +
     '<div class="ep-msg" id="ep-msg" role="status"></div>' +
     '<div class="ep-res" id="ep-res"></div>' +
-    '</div><div class="ep-map"><div id="ep-mapa"></div><div class="ep-leg"><span><i style="background:' + G + '"></i>Mais barato</span><span><i style="background:' + Y + '"></i>Intermédio</span><span><i style="background:' + R + '"></i>Mais caro</span></div></div></div>' +
+    '</div><div class="ep-map"><div id="ep-mapa"></div><div class="ep-leg"><span><i style="background:' + G + '"></i>Mais barato</span><span><i style="background:' + Y + '"></i>Intermédio</span><span><i style="background:' + R + '"></i>Mais caro</span><span><i style="background:#fff;border:1.5px solid #64748B;box-sizing:border-box"></i>Lento, sem CCS</span></div></div></div>' +
     '<p class="ep-zt" id="ep-zt">Nesta zona do mapa, uma carga de 30 kWh em CCS:</p>' +
     '<div class="ep-zona"><button type="button" id="ep-k1" style="background:' + G + ';color:#032514" disabled><b>–</b><span>o mais barato</span><small></small></button>' +
     '<button type="button" id="ep-k2" style="background:' + Y + ';color:#3a2500" disabled><b>–</b><span>a mediana</span><small></small></button>' +
@@ -266,6 +268,7 @@
     var c = CEMES[+$('ep-cem').value];
     if (c.k != null) { $('ep-ceme').value = f4(c.k * (1 + IVA_CONT)); $('ep-cems').value = f4(c.s * (1 + IVA_CONT)); }
     else { $('ep-ceme').value = ''; $('ep-cems').value = ''; } // "Outro": sem preços de outro cartão
+    $('ep-outro').hidden = c.k != null;
     $('ep-cemn').textContent = c.f;
     mostrarPreco();
     if (mapa) colorir();
@@ -310,9 +313,10 @@
     camPostos = L.layerGroup().addTo(mapa); camEtiq = L.layerGroup().addTo(mapa); camRota = L.layerGroup().addTo(mapa);
     var rnd = L.canvas({ padding: 0.3 });
     D.p.forEach(function (p) {
-      if (!p[5].some(function (t) { return t[0] === 1; })) return; // só postos com CCS
-      var m = L.circleMarker([p[0], p[1]], { renderer: rnd, radius: 5, weight: 1, color: '#fff', fillColor: CINZA, fillOpacity: 0.9 });
-      m.p = p; m.on('click', function () { m.bindPopup(popup(p)).openPopup(); });
+      var ac = !p[5].some(function (t) { return t[0] === 1; }); // sem CCS: posto lento, só para consulta
+      var m = ac ? L.circleMarker([p[0], p[1]], { renderer: rnd, radius: 3, weight: 1.5, color: '#64748B', fillColor: '#fff', fillOpacity: 1 })
+        : L.circleMarker([p[0], p[1]], { renderer: rnd, radius: 5, weight: 1, color: '#fff', fillColor: CINZA, fillOpacity: 0.9 });
+      m.p = p; m.ac = ac; m.on('click', function () { m.bindPopup(popup(p)).openPopup(); });
       camPostos.addLayer(m);
     });
     var cont = {}; D.p.forEach(function (p) { if (p[5].some(function (t) { return t[0] === 1; })) cont[D.ops[p[2]]] = (cont[D.ops[p[2]]] || 0) + 1; });
@@ -332,11 +336,12 @@
   }
   function colorir() {
     var b = mapa.getBounds().pad(0.05), vis = [];
-    camPostos.eachLayer(function (m) { if (b.contains(m.getLatLng())) { var r = melhorDC(m.p, 30); m.r = r; if (r && r.ok) vis.push(r.tot); } });
+    camPostos.eachLayer(function (m) { if (m.ac) { m.r = null; return; } if (b.contains(m.getLatLng())) { var r = melhorDC(m.p, 30); m.r = r; if (r && r.ok) vis.push(r.tot); } });
     vis.sort(function (a, c) { return a - c; });
     var q1 = vis[Math.floor(vis.length / 3)], q2 = vis[Math.floor(vis.length * 2 / 3)];
     camPostos.eachLayer(function (m) {
       if (!b.contains(m.getLatLng())) return;
+      if (m.ac) { m.setStyle({ radius: mapa.getZoom() >= 11 ? 4.5 : 2.5 }); return; }
       var r = m.r, col = !r || !r.ok || vis.length < 3 ? CINZA : r.tot <= q1 ? G : r.tot <= q2 ? Y : R;
       m.col = col; m.setStyle({ fillColor: col, radius: mapa.getZoom() >= 11 ? 7 : 5 });
     });
@@ -403,7 +408,7 @@
   function guardar(comViagem) {
     try {
       var g = { car: $('ep-car').value, wltp: $('ep-wltp').value, bat: $('ep-bat').value, dc: $('ep-dc').value, soc: $('ep-soc').value, fat: $('ep-fat').value,
-        cem: (CEMES[+$('ep-cem').value] || {}).n, ceme: $('ep-ceme').value, cems: $('ep-cems').value, crit: $('ep-crit').value, op: $('ep-op').value };
+        cem: (CEMES[+$('ep-cem').value] || {}).n, ceme: $('ep-ceme').value, cems: $('ep-cems').value, cnome: $('ep-cemnome').value, crit: $('ep-crit').value, op: $('ep-op').value };
       var ant = JSON.parse(localStorage.getItem(CHAVE) || '{}');
       g.A = comViagem && A && A.nome !== 'A minha localização' ? A : ant.A; g.B = comViagem && B ? B : ant.B;
       localStorage.setItem(CHAVE, JSON.stringify(g));
@@ -414,7 +419,7 @@
     if (!g) return;
     ['car', 'wltp', 'bat', 'dc', 'soc', 'fat'].forEach(function (k) { if (g[k] != null && g[k] !== '') $({ car: 'ep-car', wltp: 'ep-wltp', bat: 'ep-bat', dc: 'ep-dc', soc: 'ep-soc', fat: 'ep-fat' }[k]).value = g[k]; });
     var ci = CEMES.findIndex(function (c) { return c.n === g.cem; });
-    if (ci > -1) { $('ep-cem').value = String(ci); aplicarCeme(); if (CEMES[ci].k == null) { $('ep-ceme').value = g.ceme || ''; $('ep-cems').value = g.cems || ''; } }
+    if (ci > -1) { $('ep-cem').value = String(ci); aplicarCeme(); if (CEMES[ci].k == null) { $('ep-ceme').value = g.ceme || ''; $('ep-cems').value = g.cems || ''; $('ep-cemnome').value = g.cnome || ''; mostrarPreco(); } }
     if (g.crit) $('ep-crit').value = g.crit;
     if (g.op && [].some.call($('ep-op').options, function (o) { return o.value === g.op; })) $('ep-op').value = g.op;
     if (g.A && g.A.lat) { A = g.A; $('ep-a').value = g.A.nome; }
@@ -539,7 +544,12 @@
   };
 
   var ultimo = null;
-  ['ep-crit', 'ep-op', 'ep-ceme', 'ep-cems', 'ep-cem'].forEach(function (id) { $(id).addEventListener('change', function () { if (ultimo) planear.apply(null, ultimo); }); });
+  // mudar uma opção refaz a viagem sem saltar na página; com "Outro" e sem preço escrito, espera pelo preço
+  ['ep-crit', 'ep-op', 'ep-ceme', 'ep-cems', 'ep-cem'].forEach(function (id) { $(id).addEventListener('change', function () {
+    if (!ultimo) return;
+    if (ceme() == null) { invalidar(); return; }
+    SEM_DESCER = true; try { planear.apply(null, ultimo); } finally { SEM_DESCER = false; }
+  }); });
   function planear(rota, Rk, bat, soc0) {
     // distância acumulada ao longo da linha
     var L0 = rota.linha, cum = [0];
@@ -775,7 +785,7 @@
     paragens.forEach(function (s) { if (s.r) { if (s.r.ok) total += s.r.tot; else falta = true; tempoCarga += s.r.min; } });
     var cartao = CEMES[+$('ep-cem').value] || {};
     var fimPct = Math.max(0, Math.round(socFim * 100));
-    var h = '<div class="ep-bil"><div class="ep-eur">' + eur(total) + (falta ? ' +' : '') + '<small>' + (paragens.length ? 'a pagar pelo caminho, com o cartão ' + esc(cartao.k != null ? cartao.n : 'que indicaste') : 'sem paragens para carregar') + '</small></div>' +
+    var h = '<div class="ep-bil"><div class="ep-eur">' + eur(total) + (falta ? ' +' : '') + '<small>' + (paragens.length ? 'a pagar pelo caminho, com o cartão ' + esc(cartao.k != null ? cartao.n : ($('ep-cemnome').value.trim() || 'que indicaste')) : 'sem paragens para carregar') + '</small></div>' +
       '<ul><li><b>' + hm(rota.minutos + tempoCarga) + '</b> no total</li><li>' + km(D_) + '</li><li>' + (paragens.length ? paragens.length + (paragens.length === 1 ? ' paragem, ' : ' paragens, ') + hm(tempoCarga) + ' a carregar' : 'sem paragens') + '</li></ul></div>';
     if (falha) h += '<p class="ep-msg" style="display:block">' + esc(falha) + '</p>';
     if (aviso) h += '<p class="ep-msg ep-av" style="display:block">' + esc(aviso) + '</p>';

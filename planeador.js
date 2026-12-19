@@ -459,7 +459,12 @@
   };
 
   var ultimo = null;
-  ['ep-crit', 'ep-op', 'ep-ceme', 'ep-cems', 'ep-cem'].forEach(function (id) { $(id).addEventListener('change', function () { if (ultimo) planear.apply(null, ultimo); }); });
+  // mudar uma opção refaz a viagem sem saltar na página; com "Outro" e sem preço escrito, espera pelo preço
+  ['ep-crit', 'ep-op', 'ep-ceme', 'ep-cems', 'ep-cem'].forEach(function (id) { $(id).addEventListener('change', function () {
+    if (!ultimo) return;
+    if (ceme() == null) { invalidar(); return; }
+    SEM_DESCER = true; try { planear.apply(null, ultimo); } finally { SEM_DESCER = false; }
+  }); });
   function planear(rota, Rk, bat, soc0) {
     // distância acumulada ao longo da linha
     var L0 = rota.linha, cum = [0];
