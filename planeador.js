@@ -110,6 +110,7 @@
     '<div class="ep-row" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><label class="ep-f" for="ep-soc">Bateria à partida (%)</label><input id="ep-soc" inputmode="numeric" value="90"></div>' +
     '<div><label class="ep-f" for="ep-crit">Paragens</label><select id="ep-crit"><option value="barato">As mais baratas</option><option value="rapido">As mais rápidas</option></select></div></div>' +
     '<label class="ep-f" for="ep-cem">Cartão de carregamento</label><select id="ep-cem"></select>' +
+    '<p class="ep-note" id="ep-cemv" style="margin:6px 0 0"></p>' +
     '<details class="ep-mais" id="ep-mais"><summary>Mais opções: dados do carro, preços do cartão e operador</summary>' +
     '<div class="ep-row"><div><label class="ep-f" for="ep-wltp">Autonomia oficial (km)</label><input id="ep-wltp" inputmode="numeric" placeholder="km"></div>' +
     '<div><label class="ep-f" for="ep-bat">Bateria (kWh)</label><input id="ep-bat" inputmode="decimal" placeholder="kWh"></div>' +
@@ -117,8 +118,8 @@
     '<label class="ep-f" for="ep-fat">Autonomia em estrada (% da oficial)</label><input id="ep-fat" inputmode="numeric" value="80">' +
     '<p class="ep-note" id="ep-real">Autonomia em estrada considerada: escolhe o carro.</p>' +
     '<label class="ep-f">Preços do cartão</label>' +
-    '<div class="ep-row" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><label class="ep-f" for="ep-ceme">Energia do cartão (€/kWh, sem IVA)</label><input id="ep-ceme" inputmode="decimal"></div>' +
-    '<div><label class="ep-f" for="ep-cems">Por carregamento (€, sem IVA)</label><input id="ep-cems" inputmode="decimal"></div></div>' +
+    '<div class="ep-row" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><label class="ep-f" for="ep-ceme">Energia do cartão (€/kWh, com IVA)</label><input id="ep-ceme" inputmode="decimal"></div>' +
+    '<div><label class="ep-f" for="ep-cems">Por carregamento (€, com IVA)</label><input id="ep-cems" inputmode="decimal"></div></div>' +
     '<p class="ep-note" id="ep-cemn"></p>' +
     '<label class="ep-f" for="ep-op">Operador dos postos</label><select id="ep-op"><option value="">Qualquer operador</option></select>' +
     '</details>' +
@@ -172,26 +173,36 @@
     if (t[1] > 0.5 || t[0] > 1.5 || t[2] > 5) return 'duv';
     return 'opc';
   }
+  // k e s: valores publicados pelos comercializadores, SEM IVA (verificados a 19/12/2026); no ecrã aparecem com IVA
+  var IVA_CONT = 0.23;
   var CEMES = [
-    { n: 'Goldenergy (não cliente de eletricidade)', k: 0.2778, s: 0.1088, f: 'Tarifário Energia Base da Goldenergy para quem não é cliente de eletricidade: 0,2778 €/kWh, a que se somam o preço do posto, o IEC, a tarifa da Mobi.E (0,1088 € por carregamento) e o IVA.' },
-    { n: 'Goldenergy (cliente de eletricidade)', k: 0.2222, s: 0.1088, f: 'Tarifário Energia Base da Goldenergy para clientes de eletricidade: 0,2222 €/kWh, a que se somam o preço do posto, o IEC, a tarifa da Mobi.E (0,1088 € por carregamento) e o IVA.' },
-    { n: 'Repsol', k: 0.2868, s: 0.1088, f: 'Tarifário Repsol para pessoas singulares, em vigor desde 1/1/2026: energia e redes 0,2868 €/kWh e ativação 0,1088 € por carregamento, sem IVA.' },
-    { n: 'miio (sem subscrição)', ate: '2026-12-31', k: 0.24, s: 0.1088, f: 'Preço da miio: 0,24 €/kWh, campanha até 31/12/2026, a que se soma a ativação de 0,1088 € por carregamento (tarifa da Mobi.E), sem IVA.' },
-    { n: 'Outro: escreve o teu', k: null, s: null, f: 'Escreve o preço do teu comercializador sem IVA, como aparece no tarifário.' }
+    { n: 'Goldenergy (não cliente de eletricidade)', k: 0.2778, s: 0.1088, f: 'Tarifário Energia Base da Goldenergy para quem não é cliente de eletricidade: publicado como 0,2778 €/kWh sem IVA. Soma-se a ativação da Mobi.E, de 0,1088 € por carregamento sem IVA.' },
+    { n: 'Goldenergy (cliente de eletricidade)', k: 0.2222, s: 0.1088, f: 'Tarifário Energia Base da Goldenergy para clientes de eletricidade: publicado como 0,2222 €/kWh sem IVA. Soma-se a ativação da Mobi.E, de 0,1088 € por carregamento sem IVA.' },
+    { n: 'Repsol', k: 0.2868, s: 0.1088, f: 'Tarifário Repsol para pessoas singulares, em vigor desde 1/1/2026: publicado como 0,2868 €/kWh e 0,1088 € de ativação por carregamento, sem IVA.' },
+    { n: 'miio (sem subscrição)', ate: '2026-12-31', k: 0.24, s: 0.1088, f: 'Preço da miio sem subscrição: publicado como 0,24 €/kWh sem IVA, em campanha até 31/12/2026. Soma-se a ativação da Mobi.E, de 0,1088 € por carregamento sem IVA.' },
+    { n: 'Outro: escreve o teu', k: null, s: null, f: 'Escreve os preços do teu cartão com IVA, como aparecem na app ou no tarifário.' }
   ];
   CEMES = CEMES.filter(function (c) { return !c.ate || new Date() <= new Date(c.ate + 'T23:59:59'); }); // tarifários de campanha saem sozinhos no fim do prazo
-  function ceme() { var k = num($('ep-ceme')), s = num($('ep-cems')); if (k == null || k < 0) return null; if (k >= 1.5) k = k / 100; return { k: k, s: s != null && s >= 0 ? s : 0 }; }
+  // os campos mostram os preços COM IVA do continente; as contas usam-nos sem IVA e aplicam depois o IVA da região do posto
+  function ceme() { var k = num($('ep-ceme')), s = num($('ep-cems')); if (k == null || k < 0) return null; if (k >= 1.5) k = k / 100; return { k: k / (1 + IVA_CONT), s: s != null && s >= 0 ? s / (1 + IVA_CONT) : 0 }; }
+  var f4 = function (v) { return (Math.round(v * 10000) / 10000).toFixed(4).replace('.', ','); };
+  function mostrarPreco() {
+    var ce = ceme();
+    $('ep-cemv').innerHTML = ce ? 'Energia do cartão: <b>' + f4(ce.k * (1 + IVA_CONT)) + ' €/kWh</b> + <b>' + f4(ce.s * (1 + IVA_CONT)) + ' €</b> por carregamento, com IVA. Soma-se o preço de cada posto.' :
+      'Escreve o preço do teu cartão em Mais opções.';
+  }
   $('ep-cem').innerHTML = CEMES.map(function (c, i) { return '<option value="' + i + '">' + esc(c.n) + '</option>'; }).join('');
   function aplicarCeme() {
     var c = CEMES[+$('ep-cem').value];
-    if (c.k != null) { $('ep-ceme').value = String(c.k).replace('.', ','); $('ep-cems').value = String(c.s).replace('.', ','); }
+    if (c.k != null) { $('ep-ceme').value = f4(c.k * (1 + IVA_CONT)); $('ep-cems').value = f4(c.s * (1 + IVA_CONT)); }
     $('ep-cemn').textContent = c.f;
+    mostrarPreco();
     if (mapa) colorir();
   }
   $('ep-cem').addEventListener('change', aplicarCeme);
   // "Outro": abre as opções para o leitor escrever os preços do seu cartão
   $('ep-cem').addEventListener('change', function () { if (CEMES[+$('ep-cem').value].k == null) { $('ep-mais').open = true; $('ep-ceme').focus(); } });
-  ['ep-ceme', 'ep-cems'].forEach(function (id) { $(id).addEventListener('input', function () { $('ep-cem').value = String(CEMES.length - 1); $('ep-cemn').textContent = CEMES[CEMES.length - 1].f; if (mapa) colorir(); }); });
+  ['ep-ceme', 'ep-cems'].forEach(function (id) { $(id).addEventListener('input', function () { $('ep-cem').value = String(CEMES.length - 1); $('ep-cemn').textContent = CEMES[CEMES.length - 1].f; mostrarPreco(); if (mapa) colorir(); }); });
   aplicarCeme();
   // custo de E kWh numa tomada; pw = potência média da carga (kW)
   function custo(p, tm, E, pw) {
@@ -317,7 +328,7 @@
     $('ep-real').textContent = w ? 'Autonomia em estrada considerada: ' + km(w * f / 100) + ' (' + f + '% dos ' + km(w) + ' WLTP).' : 'Autonomia em estrada considerada: escolhe o carro ou escreve a autonomia WLTP.';
   }
   // preferências e última viagem guardadas só neste browser (sem conta)
-  var CHAVE = 'evmag-planeador-v1';
+  var CHAVE = 'evmag-planeador-v2'; // v2: preços do cartão guardados com IVA
   function guardar(comViagem) {
     try {
       var g = { car: $('ep-car').value, wltp: $('ep-wltp').value, bat: $('ep-bat').value, dc: $('ep-dc').value, soc: $('ep-soc').value, fat: $('ep-fat').value,
