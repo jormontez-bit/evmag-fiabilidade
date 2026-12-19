@@ -65,6 +65,10 @@
     '#evmag-planeador ol.ep-st{list-style:none;margin:14px 0 0;padding:0}' +
     '#evmag-planeador ol.ep-st li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;padding:10px 0;border-top:1px solid #ffffff1a;cursor:pointer}' +
     '#evmag-planeador .ep-n{width:28px;height:28px;border-radius:50%;background:#fff;color:#0F172A;display:grid;place-items:center;font:800 13px Montserrat,Inter,sans-serif}' +
+    '#evmag-planeador .ep-troca{margin-top:6px;background:transparent!important;border:1px solid #3a4a66!important;color:#cfe1f7!important;border-radius:999px!important;padding:4px 10px!important;font-size:12px!important;cursor:pointer;width:auto!important}' +
+    '#evmag-planeador li.ep-alt{display:block;cursor:default;padding:8px 0 10px;border-top:0}' +
+    '#evmag-planeador li.ep-alt button{display:block;width:100%!important;text-align:left;background:#ffffff0d!important;border:1px solid #ffffff1a!important;border-radius:10px!important;padding:8px 10px!important;margin:6px 0 0;color:#e8edf5!important;cursor:pointer;font:inherit}' +
+    '#evmag-planeador li.ep-alt button:hover{border-color:' + G + '!important}' +
     '#evmag-planeador ol.ep-st b{color:#fff}#evmag-planeador ol.ep-st small{display:block;color:#a9b6cb;font-size:13px}' +
     '#evmag-planeador .ep-p{font:800 16px Montserrat,Inter,sans-serif;color:#fff;text-align:right}' +
     '#evmag-planeador .ep-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}' +
@@ -491,15 +495,80 @@
     }
     // 1.º: postos até 3 km da estrada, só parar com 50% ou menos; depois alarga, se for preciso
     var tent = [[DESVIO_KM, 0.5, ''], [DESVIO_KM, 0.79, 'Nesta viagem há poucos postos rápidos no caminho: o planeador faz paragens com a bateria acima de metade.'], [10, 0.79, 'Nesta viagem há poucos postos rápidos junto à estrada: algumas paragens ficam a mais de 3 km do percurso.']];
-    var res = null, aviso = '';
+    var res = null, aviso = '', cl = null;
     for (var t = 0; t < tent.length && !res; t++) {
       PARAR_ATE = tent[t][1];
-      var x = procurar(candidatos(tent[t][0]));
+      cl = candidatos(tent[t][0]);
+      var x = procurar(cl);
       res = x.res; aviso = [tent[t][2], x.aviso].filter(Boolean).join(' ');
     }
     PARAR_ATE = 0.5;
+    CTX = res ? { rota: rota, D_: D_, Rk: Rk, bat: bat, soc0: soc0, cand: cl, aviso: aviso, paragens: res.paragens, manual: 0 } : null;
     if (!res) { desenhar(rota, [], D_, 0, 0, 'Não há postos CCS a funcionar com preço conhecido que permitam fazer esta viagem com estes dados. Aumenta a bateria à partida ou revê a autonomia.'); return; }
     desenhar(rota, res.paragens, D_, res.socFim, null, aviso);
+  }
+
+  // ---------- escolha manual de cada posto ----------
+  var CTX = null, SEM_DESCER = false;
+  // o resto da viagem depois de um posto escolhido pelo leitor (carrega até 80% nesse posto)
+  function resto(c) {
+    var Rk = CTX.Rk, sub = CTX.cand.filter(function (x) { return x.km > c.km + 0.5; }).map(function (x) { return { p: x.p, km: x.km - c.km, desvio: x.desvio, ref: x.ref, o: x }; });
+    var D2 = CTX.D_ - c.km, s0 = MAX_SOC - c.desvio / Rk, crit = $('ep-crit').value, op = $('ep-op').value, r = null;
+    var tent = [[true, 0.5, op], [true, 0.79, op], [false, 0.79, op], [false, 0.79, '']];
+    for (var t = 0; t < tent.length && !r; t++) { SO_CONHECIDOS = tent[t][0]; PARAR_ATE = tent[t][1]; r = otimizar(sub, D2, Rk, CTX.bat, s0, crit, tent[t][2], true); }
+    SO_CONHECIDOS = false; PARAR_ATE = 0.5;
+    if (r) r.paragens.forEach(function (s) { s.c = s.c.o; });
+    return r;
+  }
+  var somaP = function (P) { return P.reduce(function (a, s) { return a + (s.r ? s.r.tot : 0); }, 0); };
+  var tempoP = function (P) { return P.reduce(function (a, s) { return a + (s.r ? s.r.min : 0); }, 0); };
+  function alternativas(i) {
+    var P = CTX.paragens, prev = i ? P[i - 1] : null, Rk = CTX.Rk, bat = CTX.bat, crit = $('ep-crit').value;
+    var pk = prev ? prev.c.km : 0, ps = prev ? MAX_SOC : CTX.soc0, pd = prev ? prev.c.desvio : 0, l = [];
+    CTX.cand.forEach(function (c) {
+      if (c.km <= pk + 0.5 || c.p === P[i].c.p) return;
+      var sa = ps - (c.km - pk + pd + c.desvio) / Rk;
+      if (sa < MIN_SOC || sa > MAX_SOC - 0.05) return;
+      var E = (MAX_SOC - sa) * bat, r = melhorDC(c.p, E);
+      if (!r || !r.ok) return;
+      l.push({ c: c, sa: sa, E: E, r: r, k: crit === 'rapido' ? r.min / E : r.tot / E });
+    });
+    l.sort(function (a, b) { return a.k - b.k; });
+    var base = { tot: somaP(P), min: tempoP(P) }, out = [];
+    for (var j = 0; j < l.length && out.length < 8 && j < 25; j++) {
+      var a = l[j], rs = resto(a.c);
+      if (!rs) continue;
+      var nova = P.slice(0, i).concat([{ c: a.c, chega: a.sa, sai: MAX_SOC, E: a.E, r: a.r }]).concat(rs.paragens);
+      out.push({ par: nova, socFim: rs.socFim, a: a, tot: somaP(nova), min: tempoP(nova), n: nova.length });
+    }
+    out.sort(function (x, y) { return crit === 'rapido' ? x.min - y.min : x.tot - y.tot; });
+    return { base: base, lista: out };
+  }
+  function mostrarAlt(i, li) {
+    var aberto = $('ep-res').querySelector('.ep-alt');
+    if (aberto) { var era = +aberto.dataset.i; aberto.parentNode.removeChild(aberto); if (era === i) return; }
+    var x = alternativas(i), d = document.createElement('li');
+    d.className = 'ep-alt'; d.dataset.i = i;
+    if (!x.lista.length) d.innerHTML = '<p class="ep-note" style="margin:0">Não há outros postos rápidos com preço que deem para fazer esta parte da viagem.</p>';
+    else d.innerHTML = '<p class="ep-note" style="margin:0 0 6px">Escolhe outro posto para a paragem ' + (i + 1) + '. O planeador refaz o resto da viagem a partir dele.</p>' +
+      x.lista.map(function (o, k) {
+        var p = o.a.c.p, r = o.a.r, dif = o.tot - x.base.tot, dm = Math.round(o.min - x.base.min);
+        return '<button type="button" data-k="' + k + '"><b>' + esc(nice(D.ops[p[2]])) + ', ' + esc(D.mun[p[3]]) + '</b>' +
+          '<small>Km ' + Math.round(o.a.c.km) + (o.a.c.desvio > 0.5 ? ' (a ' + o.a.c.desvio.toFixed(1).replace('.', ',') + ' km)' : '') + ' · chegas com ' + Math.round(o.a.sa * 100) + '% · ' + Math.round(r.kw) + ' kW · ' + (r.tm[3] === 3 ? 'estado desconhecido' : EST[r.tm[3]]) + '</small>' +
+          '<small>' + eur(r.tot) + ' nesta paragem · viagem ' + eur(o.tot) + ' (' + (Math.abs(dif) < 0.005 ? 'igual' : (dif > 0 ? '+' : '−') + eur(Math.abs(dif))) + (dm ? ', ' + (dm > 0 ? '+' : '−') + Math.abs(dm) + ' min a carregar' : '') + ')' + (o.n !== x.base.n ? ' · ' + o.n + (o.n === 1 ? ' paragem' : ' paragens') : '') + '</small></button>';
+      }).join('');
+    li.parentNode.insertBefore(d, li.nextSibling);
+    Array.prototype.forEach.call(d.querySelectorAll('button[data-k]'), function (b) {
+      b.onclick = function (e) {
+        e.stopPropagation();
+        var o = x.lista[+b.dataset.k];
+        CTX.paragens = o.par; CTX.manual++;
+        SEM_DESCER = true;
+        desenhar(CTX.rota, o.par, CTX.D_, o.socFim, null, [CTX.aviso, 'Escolheste postos à mão: o custo e os tempos já contam com a tua escolha.'].filter(Boolean).join(' '));
+        SEM_DESCER = false;
+        try { if (window.gtag) gtag('event', 'ferramenta_evmag', { ferramenta: 'planeador', acao: 'trocar_posto', modelo_a: $('ep-car').value || 'outro' }); } catch (e2) {}
+      };
+    });
   }
 
   // Escolhe as paragens que minimizam o critério (programação dinâmica sobre os postos ao longo do percurso).
@@ -599,7 +668,8 @@
       var p = s.c.p, r = s.r;
       return '<li data-i="' + i + '"><span class="ep-n">' + (i + 1) + '</span><span><b>' + esc(nice(D.ops[p[2]])) + ', ' + esc(D.mun[p[3]]) + '</b>' +
         '<small>Km ' + Math.round(s.c.km) + (s.c.desvio > 0.5 ? ' (a ' + s.c.desvio.toFixed(1).replace('.', ',') + ' km da estrada)' : '') + ' · chegas com ' + Math.round(s.chega * 100) + '%, carregas até ' + Math.round(s.sai * 100) + '%</small>' +
-        '<small>' + Math.round(s.E) + ' kWh' + (r ? ' · cerca de ' + Math.round(r.min) + ' min · posto de ' + Math.round(r.kw) + ' kW · ' + (r.tm[3] === 3 ? '<span style="color:#F2B233">estado desconhecido</span>' : EST[r.tm[3]]) : '') + '</small></span>' +
+        '<small>' + Math.round(s.E) + ' kWh' + (r ? ' · cerca de ' + Math.round(r.min) + ' min · posto de ' + Math.round(r.kw) + ' kW · ' + (r.tm[3] === 3 ? '<span style="color:#F2B233">estado desconhecido</span>' : EST[r.tm[3]]) : '') + '</small>' +
+        '<button type="button" class="ep-troca" data-t="' + i + '">Trocar posto</button></span>' +
         '<span class="ep-p">' + (r ? eur(r.tot) + (r.ok ? '' : '*') : '—') + '</span></li>';
     }).join('') + '</ol>';
     var cartao = CEMES[+$('ep-cem').value] || {};
@@ -620,10 +690,17 @@
     h += calHtml;
     $('ep-res').innerHTML = h;
     guardar(true);
-    try { var y = $('ep-res').getBoundingClientRect().top; if (y > window.innerHeight * 0.6 || y < 0) $('ep-res').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+    if (!SEM_DESCER) try { var y = $('ep-res').getBoundingClientRect().top; if (y > window.innerHeight * 0.6 || y < 0) $('ep-res').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
     Array.prototype.forEach.call($('ep-res').querySelectorAll('li[data-i]'), function (li) {
       li.onclick = function () { var s = paragens[+li.dataset.i]; mapa.setView([s.c.p[0], s.c.p[1]], 14); s.mk.openPopup(); };
+      var bt = li.querySelector('.ep-troca');
+      if (bt) bt.onclick = function (e) { e.stopPropagation(); if (CTX) mostrarAlt(+li.dataset.i, li); };
     });
+    if (CTX && CTX.manual && paragens === CTX.paragens) {
+      var rp = document.createElement('button'); rp.type = 'button'; rp.className = 'ep-btn'; rp.style.marginTop = '10px'; rp.textContent = 'Repor a escolha do planeador';
+      rp.onclick = function () { if (ultimo) planear(ultimo[0], ultimo[1], ultimo[2], ultimo[3]); };
+      var ol = $('ep-res').querySelector('ol.ep-st'); if (ol) ol.parentNode.insertBefore(rp, ol.nextSibling);
+    }
     try { if (window.gtag) gtag('event', 'ferramenta_evmag', { ferramenta: 'planeador', acao: 'planear', modelo_a: $('ep-car').value || 'outro' }); } catch (e) {}
   }
 })();
