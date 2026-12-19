@@ -39,6 +39,7 @@
     '#evmag-planeador .ep-in{position:relative}' +
     '#evmag-planeador input,#evmag-planeador select{width:100%;height:44px;border-radius:10px;border:1px solid #ffffff26;background:#ffffff0f;color:#fff;padding:0 12px;font-size:16px}' +
     '#evmag-planeador input::placeholder{color:#7f8da5}' +
+    '@media(max-width:520px){#evmag-planeador ol.ep-st li.ep-alt{padding-left:0}}' +
     '#evmag-planeador .ep-mais{margin:14px 0 4px;border:1px solid #2a3850;border-radius:10px;padding:0 12px}' +
     '#evmag-planeador .ep-mais>summary,#evmag-planeador .ep-calc>summary{cursor:pointer;color:#cfe1f7;font-size:13px;font-weight:600;padding:11px 0;list-style:revert}' +
     '#evmag-planeador .ep-mais[open]{padding-bottom:12px}' +
@@ -66,9 +67,9 @@
     '#evmag-planeador ol.ep-st li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;padding:10px 0;border-top:1px solid #ffffff1a;cursor:pointer}' +
     '#evmag-planeador .ep-n{width:28px;height:28px;border-radius:50%;background:#fff;color:#0F172A;display:grid;place-items:center;font:800 13px Montserrat,Inter,sans-serif}' +
     '#evmag-planeador .ep-troca{margin-top:6px;background:transparent!important;border:1px solid #3a4a66!important;color:#cfe1f7!important;border-radius:999px!important;padding:4px 10px!important;font-size:12px!important;cursor:pointer;width:auto!important}' +
-    '#evmag-planeador li.ep-alt{display:block;cursor:default;padding:8px 0 10px;border-top:0}' +
-    '#evmag-planeador li.ep-alt button{display:block;width:100%!important;text-align:left;background:#ffffff0d!important;border:1px solid #ffffff1a!important;border-radius:10px!important;padding:8px 10px!important;margin:6px 0 0;color:#e8edf5!important;cursor:pointer;font:inherit}' +
-    '#evmag-planeador li.ep-alt button:hover{border-color:' + G + '!important}' +
+    '#evmag-planeador ol.ep-st li.ep-alt{display:block!important;cursor:default;padding:4px 0 12px 40px;border-top:0}' +
+    '#evmag-planeador ol.ep-st li.ep-alt button{display:block;width:100%!important;text-align:left;background:#ffffff0d!important;border:1px solid #ffffff1a!important;border-radius:10px!important;padding:8px 10px!important;margin:6px 0 0;color:#e8edf5!important;cursor:pointer;font:inherit}' +
+    '#evmag-planeador ol.ep-st li.ep-alt button:hover{border-color:' + G + '!important}' +
     '#evmag-planeador ol.ep-st b{color:#fff}#evmag-planeador ol.ep-st small{display:block;color:#a9b6cb;font-size:13px}' +
     '#evmag-planeador .ep-p{font:800 16px Montserrat,Inter,sans-serif;color:#fff;text-align:right}' +
     '#evmag-planeador .ep-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}' +
