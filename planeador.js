@@ -460,7 +460,23 @@
     }
     // amostra da linha (um ponto a cada ~0,5 km)
     var am = [], ult = -1;
-    for (i = 0; i < L0.length; i++) if (cum[i] - ult >= 0.5 || i === L0.length - 1) { am.push([L0[i][1], L0[i][0], cum[i]]); ult = cum[i]; }
+    for (i = 0; i < L0.length; i++) if (cum[i] - ult >= 0.5 || i === L0.length - 1) { am.push([L0[i][1], L0[i][0], cum[i], i]); ult = cum[i]; }
+    // troços de autoestrada (do serviço de percursos): [índice inicial, índice final] da linha
+    var AUTO = Array.isArray(rota.auto) ? rota.auto : null;
+    var emAuto = function (k) { return AUTO && AUTO.some(function (t) { return t[0] <= k - 1 && k <= t[1]; }); };
+    // em autoestrada só se chega aos postos do lado direito (sentido da marcha); os do outro lado ficam de fora
+    function outroLado(p, i0) {
+      if (!AUTO || !AUTO.length) return false;
+      var best = null, cl = Math.cos(p[0] * Math.PI / 180);
+      for (var k = Math.max(1, i0 - 80); k <= Math.min(L0.length - 1, i0 + 80); k++) {
+        var ax = L0[k - 1][0] * cl, ay = L0[k - 1][1], bx = L0[k][0] * cl, by = L0[k][1], px = p[1] * cl, py = p[0];
+        var dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy; if (!l2) continue;
+        var t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2));
+        var qx = ax + t * dx - px, qy = ay + t * dy - py, d = Math.sqrt(qx * qx + qy * qy) * 111.2;
+        if (!best || d < best.d) best = { d: d, k: k, esq: dx * (py - ay) - dy * (px - ax) > 0 };
+      }
+      return !!(best && best.d < 0.25 && best.esq && emAuto(best.k));
+    }
     var minLa = 90, maxLa = -90, minLo = 180, maxLo = -180;
     am.forEach(function (a) { minLa = Math.min(minLa, a[0]); maxLa = Math.max(maxLa, a[0]); minLo = Math.min(minLo, a[1]); maxLo = Math.max(maxLo, a[1]); });
     var pad = 0.1;
@@ -470,8 +486,9 @@
       D.p.forEach(function (p) {
         if (p[0] < minLa - pad || p[0] > maxLa + pad || p[1] < minLo - pad || p[1] > maxLo + pad) return;
         var best = null;
-        for (var k = 0; k < am.length; k++) { var d = hav(p[0], p[1], am[k][0], am[k][1]); if (d <= maxD && (!best || d < best.d)) best = { d: d, km: am[k][2] }; }
+        for (var k = 0; k < am.length; k++) { var d = hav(p[0], p[1], am[k][0], am[k][1]); if (d <= maxD && (!best || d < best.d)) best = { d: d, km: am[k][2], i: am[k][3] }; }
         if (!best) return;
+        if (outroLado(p, best.i)) return;
         var r = melhorDC(p, bat * (MAX_SOC - MIN_SOC)); if (!r) return;
         cand.push({ p: p, km: best.km, desvio: best.d, ref: r });
       });
