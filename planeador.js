@@ -195,6 +195,7 @@
   function aplicarCeme() {
     var c = CEMES[+$('ep-cem').value];
     if (c.k != null) { $('ep-ceme').value = f4(c.k * (1 + IVA_CONT)); $('ep-cems').value = f4(c.s * (1 + IVA_CONT)); }
+    else { $('ep-ceme').value = ''; $('ep-cems').value = ''; } // "Outro": sem preços de outro cartão
     $('ep-cemn').textContent = c.f;
     mostrarPreco();
     if (mapa) colorir();
