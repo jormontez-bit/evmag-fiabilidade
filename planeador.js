@@ -535,13 +535,20 @@
     });
     l.sort(function (a, b) { return a.k - b.k; });
     var base = { tot: somaP(P), min: tempoP(P) }, out = [];
-    for (var j = 0; j < l.length && out.length < 8 && j < 25; j++) {
+    for (var j = 0; j < l.length && out.length < 10 && j < 30; j++) {
       var a = l[j], rs = resto(a.c);
       if (!rs) continue;
       var nova = P.slice(0, i).concat([{ c: a.c, chega: a.sa, sai: MAX_SOC, E: a.E, r: a.r }]).concat(rs.paragens);
       out.push({ par: nova, socFim: rs.socFim, a: a, tot: somaP(nova), min: tempoP(nova), n: nova.length });
     }
     out.sort(function (x, y) { return crit === 'rapido' ? x.min - y.min : x.tot - y.tot; });
+    // o mesmo local com vários postos (mesmo operador, a menos de 150 m) aparece uma só vez
+    var vistos = [];
+    out = out.filter(function (o) {
+      var p = o.a.c.p;
+      if (vistos.some(function (q) { return q[2] === p[2] && hav(q[0], q[1], p[0], p[1]) < 0.15; })) return false;
+      vistos.push(p); return true;
+    });
     return { base: base, lista: out };
   }
   function mostrarAlt(i, li) {
