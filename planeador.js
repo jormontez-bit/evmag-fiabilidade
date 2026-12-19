@@ -110,17 +110,16 @@
     '<div class="ep-row" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><label class="ep-f" for="ep-soc">Bateria à partida (%)</label><input id="ep-soc" inputmode="numeric" value="90"></div>' +
     '<div><label class="ep-f" for="ep-crit">Paragens</label><select id="ep-crit"><option value="barato">As mais baratas</option><option value="rapido">As mais rápidas</option></select></div></div>' +
     '<label class="ep-f" for="ep-cem">Cartão de carregamento</label><select id="ep-cem"></select>' +
+    '<div class="ep-row" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><label class="ep-f" for="ep-ceme">Energia do cartão (€/kWh, com IVA)</label><input id="ep-ceme" inputmode="decimal"></div>' +
+    '<div><label class="ep-f" for="ep-cems">Por carregamento (€, com IVA)</label><input id="ep-cems" inputmode="decimal"></div></div>' +
     '<p class="ep-note" id="ep-cemv" style="margin:6px 0 0"></p>' +
-    '<details class="ep-mais" id="ep-mais"><summary>Mais opções: dados do carro, preços do cartão e operador</summary>' +
+    '<details class="ep-mais" id="ep-mais"><summary>Mais opções: dados do carro, origem dos preços e operador</summary>' +
     '<div class="ep-row"><div><label class="ep-f" for="ep-wltp">Autonomia oficial (km)</label><input id="ep-wltp" inputmode="numeric" placeholder="km"></div>' +
     '<div><label class="ep-f" for="ep-bat">Bateria (kWh)</label><input id="ep-bat" inputmode="decimal" placeholder="kWh"></div>' +
     '<div><label class="ep-f" for="ep-dc">Carga rápida máx. (kW)</label><input id="ep-dc" inputmode="numeric" placeholder="kW"></div></div>' +
     '<label class="ep-f" for="ep-fat">Autonomia em estrada (% da oficial)</label><input id="ep-fat" inputmode="numeric" value="80">' +
     '<p class="ep-note" id="ep-real">Autonomia em estrada considerada: escolhe o carro.</p>' +
-    '<label class="ep-f">Preços do cartão</label>' +
-    '<div class="ep-row" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><label class="ep-f" for="ep-ceme">Energia do cartão (€/kWh, com IVA)</label><input id="ep-ceme" inputmode="decimal"></div>' +
-    '<div><label class="ep-f" for="ep-cems">Por carregamento (€, com IVA)</label><input id="ep-cems" inputmode="decimal"></div></div>' +
-    '<p class="ep-note" id="ep-cemn"></p>' +
+    '<label class="ep-f">Origem dos preços do cartão</label><p class="ep-note" id="ep-cemn" style="margin-top:0"></p>' +
     '<label class="ep-f" for="ep-op">Operador dos postos</label><select id="ep-op"><option value="">Qualquer operador</option></select>' +
     '</details>' +
     '<button class="ep-go" id="ep-go" type="button">Planear viagem</button>' +
@@ -188,8 +187,7 @@
   var f4 = function (v) { return (Math.round(v * 10000) / 10000).toFixed(4).replace('.', ','); };
   function mostrarPreco() {
     var ce = ceme();
-    $('ep-cemv').innerHTML = ce ? 'Energia do cartão: <b>' + f4(ce.k * (1 + IVA_CONT)) + ' €/kWh</b> + <b>' + f4(ce.s * (1 + IVA_CONT)) + ' €</b> por carregamento, com IVA. Soma-se o preço de cada posto.' :
-      'Escreve o preço do teu cartão em Mais opções.';
+    $('ep-cemv').innerHTML = ce ? 'Preços com IVA. A cada carga soma-se o preço do posto.' : 'Escreve os preços do teu cartão, com IVA, como aparecem na app ou no tarifário.';
   }
   $('ep-cem').innerHTML = CEMES.map(function (c, i) { return '<option value="' + i + '">' + esc(c.n) + '</option>'; }).join('');
   function aplicarCeme() {
@@ -202,7 +200,7 @@
   }
   $('ep-cem').addEventListener('change', aplicarCeme);
   // "Outro": abre as opções para o leitor escrever os preços do seu cartão
-  $('ep-cem').addEventListener('change', function () { if (CEMES[+$('ep-cem').value].k == null) { $('ep-mais').open = true; $('ep-ceme').focus(); } });
+  $('ep-cem').addEventListener('change', function () { if (CEMES[+$('ep-cem').value].k == null) $('ep-ceme').focus(); });
   ['ep-ceme', 'ep-cems'].forEach(function (id) { $(id).addEventListener('input', function () { $('ep-cem').value = String(CEMES.length - 1); $('ep-cemn').textContent = CEMES[CEMES.length - 1].f; mostrarPreco(); if (mapa) colorir(); }); });
   aplicarCeme();
   // custo de E kWh numa tomada; pw = potência média da carga (kW)
@@ -713,7 +711,7 @@
         '<span class="ep-p">' + (r ? eur(r.tot) + (r.ok ? '' : '*') : '—') + '</span></li>';
     }).join('') + '</ol>';
     var cartao = CEMES[+$('ep-cem').value] || {};
-    h += '<p class="ep-note">Chegas ao destino com cerca de ' + Math.max(0, Math.round(socFim * 100)) + '% de bateria' + (paragens.length ? '. Preços com o cartão ' + esc(cartao.k != null ? cartao.n : 'que indicaste') + ' e IVA' : '') + '.' + (falta ? ' * Falta somar a energia do teu cartão nestes postos: indica o preço por kWh em Mais opções.' : '') + '</p>';
+    h += '<p class="ep-note">Chegas ao destino com cerca de ' + Math.max(0, Math.round(socFim * 100)) + '% de bateria' + (paragens.length ? '. Preços com o cartão ' + esc(cartao.k != null ? cartao.n : 'que indicaste') + ' e IVA' : '') + '.' + (falta ? ' * Falta somar a energia do teu cartão nestes postos: escreve o preço por kWh do teu cartão.' : '') + '</p>';
     if (paragens.length) cal.push('Tempo a carregar: cerca de ' + hm(tempoCarga) + '.');
     if (paragens.length) cal.push('Estado das tomadas na última leitura da MOBI.E (' + esc(new Date(D.nap).toLocaleString('pt-PT', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })) + '). A disponibilidade pode mudar até chegares.');
     var aoMin = paragens.filter(function (s) { return s.r && s.r.t && s.r.t[1] > 0; });
