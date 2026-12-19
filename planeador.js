@@ -154,7 +154,12 @@
   function ivaDe(p) { return p[1] < -24 ? 0.16 : p[0] < 33.6 ? 0.22 : 0.23; }
   // Os preços do ficheiro da MOBI.E são a tarifa do operador do posto (OPC). Somam-se a energia do comercializador (CEME),
   // a ativação por carregamento, o IEC (0,001 €/kWh) e o IVA.
-  function cls(t) { if (!t[4] || (t[0] === 0 && t[1] === 0 && t[2] === 0)) return 'sem'; return 'opc'; }
+  function cls(t) {
+    if (!t[4] || (t[0] === 0 && t[1] === 0 && t[2] === 0)) return 'sem';
+    // valores muito acima de todos os outros publicados: erro provável do operador; ficam fora das contas
+    if (t[1] > 0.5 || t[0] > 1.5 || t[2] > 5) return 'duv';
+    return 'opc';
+  }
   var CEMES = [
     { n: 'Goldenergy (não cliente de eletricidade)', k: 0.2778, s: 0.1088, f: 'Tarifário Energia Base da Goldenergy para quem não é cliente de eletricidade: 0,2778 €/kWh, a que se somam o preço do posto, o IEC, a tarifa da Mobi.E (0,1088 € por carregamento) e o IVA.' },
     { n: 'Goldenergy (cliente de eletricidade)', k: 0.2222, s: 0.1088, f: 'Tarifário Energia Base da Goldenergy para clientes de eletricidade: 0,2222 €/kWh, a que se somam o preço do posto, o IEC, a tarifa da Mobi.E (0,1088 € por carregamento) e o IVA.' },
@@ -176,7 +181,7 @@
   aplicarCeme();
   // custo de E kWh numa tomada; pw = potência média da carga (kW)
   function custo(p, tm, E, pw) {
-    var t = D.tar[tm[2]], c = cls(t); if (c === 'sem') return null;
+    var t = D.tar[tm[2]], c = cls(t); if (c !== 'opc') return null;
     var min = E / pw * 60, ce = ceme();
     var base = t[0] * E + t[1] * min + t[2] + (ce ? ce.k * E + ce.s : 0) + 0.001 * E;
     var tx = ivaDe(p);
@@ -277,11 +282,15 @@
       camEtiq.addLayer(mk);
     });
   }
+  function duvTxt(t) {
+    var v = []; if (t[0]) v.push(String(t[0]).replace('.', ',') + ' €/kWh'); if (t[1]) v.push(String(t[1]).replace('.', ',') + ' €/min'); if (t[2]) v.push(String(t[2]).replace('.', ',') + ' € por sessão');
+    return '<b>preço publicado duvidoso</b><br><span style="font-size:11px">A MOBI.E indica ' + v.join(' + ') + ' (sem IVA), muito acima dos outros postos. Fica fora das contas até ser corrigido.</span>';
+  }
   function popup(p) {
     var linhas = p[5].map(function (tm) {
       var kw = tm[1] > 0 && tm[1] <= 1000 ? tm[1].toLocaleString('pt-PT') + ' kW' : 'potência ?';
       var r = custo(p, tm, 30, tm[0] === 1 || tm[0] === 2 ? pmed(tm) : Math.min(tm[1] || 22, 11));
-      return '<div>' + FICHA[tm[0]] + ' · ' + kw + ' · ' + EST[tm[3]] + '<br><b>' + (r ? eur(r.tot) + (r.ok ? '' : ' + comercializador') : 'sem preço') + '</b> por 30 kWh</div>';
+      return '<div>' + FICHA[tm[0]] + ' · ' + kw + ' · ' + EST[tm[3]] + '<br>' + (r ? '<b>' + eur(r.tot) + (r.ok ? '' : ' + comercializador') + '</b> por 30 kWh' : cls(D.tar[tm[2]]) === 'duv' ? duvTxt(D.tar[tm[2]]) : '<b>sem preço</b>') + '</div>';
     }).join('<hr style="margin:6px 0;border:0;border-top:1px solid #e3e7ee">');
     return '<div class="ep-pop"><b>' + esc(nice(D.ops[p[2]])) + '</b><br>' + esc(D.mun[p[3]]) + ' · ' + esc(p[4]) + '<hr style="margin:6px 0;border:0;border-top:1px solid #e3e7ee">' + linhas +
       '<div style="margin-top:6px"><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + p[0] + ',' + p[1] + '">Google Maps</a> · <a target="_blank" rel="noopener" href="https://waze.com/ul?ll=' + p[0] + ',' + p[1] + '&navigate=yes&utm_source=evmag.pt">Waze</a> · <a target="_blank" rel="noopener" href="https://maps.apple.com/directions?destination=' + p[0] + ',' + p[1] + '&mode=driving">Apple Maps</a></div></div>';
