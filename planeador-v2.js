@@ -626,6 +626,7 @@
     }
     PARAR_ATE = 0.5;
     CTX = res ? { rota: rota, D_: D_, Rk: Rk, bat: bat, soc0: soc0, cand: cl, aviso: aviso, paragens: res.paragens, manual: 0 } : null;
+    if (CTX) CTX.base = { tot: somaP(res.paragens), min: tempoP(res.paragens), n: res.paragens.length };
     if (!res) { desenhar(rota, [], D_, 0, 0, 'Não há postos CCS a funcionar com preço conhecido que permitam fazer esta viagem com estes dados. Aumenta a bateria à partida ou revê a autonomia.'); return; }
     desenhar(rota, res.paragens, D_, res.socFim, null, aviso);
   }
@@ -643,7 +644,9 @@
     return r;
   }
   var somaP = function (P) { return P.reduce(function (a, s) { return a + (s.r ? s.r.tot : 0); }, 0); };
-  var tempoP = function (P) { return P.reduce(function (a, s) { return a + (s.r ? s.r.min : 0); }, 0); };
+  var PARAGEM_MIN = 5;
+  var paraMin = function (s) { return (s.r ? s.r.min : 0) + PARAGEM_MIN + (s.c.desvio > 0.3 ? 2 * s.c.desvio / 50 * 60 : 0); };
+  var tempoP = function (P) { return P.reduce(function (a, s) { return a + paraMin(s); }, 0); };
   function alternativas(i) {
     var P = CTX.paragens, prev = i ? P[i - 1] : null, Rk = CTX.Rk, bat = CTX.bat, crit = $('ep-crit').value;
     var pk = prev ? prev.c.km : 0, ps = prev ? MAX_SOC : CTX.soc0, pd = prev ? prev.c.desvio : 0, l = [];
@@ -684,7 +687,7 @@
         var p = o.a.c.p, r = o.a.r, dif = o.tot - x.base.tot, dm = Math.round(o.min - x.base.min);
         return '<button type="button" data-k="' + k + '"><b>' + esc(nice(D.ops[p[2]])) + ', ' + esc(D.mun[p[3]]) + '</b>' +
           '<small>Km ' + Math.round(o.a.c.km) + (o.a.c.desvio > 0.5 ? ' (a ' + o.a.c.desvio.toFixed(1).replace('.', ',') + ' km)' : '') + ' · chegas com ' + Math.round(o.a.sa * 100) + '% · ' + Math.round(r.kw) + ' kW · ' + (r.tm[3] === 3 ? 'estado desconhecido' : EST[r.tm[3]]) + '</small>' +
-          '<small>' + eur(r.tot) + ' nesta paragem · viagem ' + eur(o.tot) + ' (' + (Math.abs(dif) < 0.005 ? 'igual' : (dif > 0 ? '+' : '−') + eur(Math.abs(dif))) + (dm ? ', ' + (dm > 0 ? '+' : '−') + Math.abs(dm) + ' min a carregar' : '') + ')' + (o.n !== x.base.n ? ' · ' + o.n + (o.n === 1 ? ' paragem' : ' paragens') : '') + '</small></button>';
+          '<small>' + eur(r.tot) + ' nesta paragem · viagem ' + eur(o.tot) + ' (' + (Math.abs(dif) < 0.005 ? 'igual' : (dif > 0 ? '+' : '−') + eur(Math.abs(dif))) + (dm ? ', ' + (dm > 0 ? '+' : '−') + Math.abs(dm) + ' min de viagem' : '') + ')' + (o.n !== x.base.n ? ' · ' + o.n + (o.n === 1 ? ' paragem' : ' paragens') : '') + '</small></button>';
       }).join('');
     li.parentNode.insertBefore(d, li.nextSibling);
     Array.prototype.forEach.call(d.querySelectorAll('button[data-k]'), function (b) {
@@ -693,7 +696,10 @@
         var o = x.lista[+b.dataset.k];
         CTX.paragens = o.par; CTX.manual++;
         SEM_DESCER = true;
-        desenhar(CTX.rota, o.par, CTX.D_, o.socFim, null, [CTX.aviso, 'Escolheste postos à mão: o custo e os tempos já contam com a tua escolha.'].filter(Boolean).join(' '));
+        var bz = CTX.base, df = o.tot - bz.tot, dt = Math.round(tempoP(o.par) - bz.min);
+        var cmp = 'Escolheste postos à mão. A escolha do planeador custava ' + eur(bz.tot) + ', com ' + bz.n + (bz.n === 1 ? ' paragem' : ' paragens') + ': a tua viagem fica ' +
+          (Math.abs(df) < 0.005 ? 'ao mesmo preço' : eur(Math.abs(df)) + (df > 0 ? ' mais cara' : ' mais barata')) + (dt ? ' e demora ' + (dt > 0 ? 'mais ' : 'menos ') + Math.abs(dt) + ' min' : '') + '.';
+        desenhar(CTX.rota, o.par, CTX.D_, o.socFim, null, [CTX.aviso, cmp].filter(Boolean).join(' '));
         SEM_DESCER = false;
         try { if (window.gtag) gtag('event', 'ferramenta_evmag', { ferramenta: 'planeador', acao: 'trocar_posto', modelo_a: $('ep-car').value || 'outro' }); } catch (e2) {}
       };
@@ -784,10 +790,11 @@
 
     var total = 0, falta = false, tempoCarga = 0;
     paragens.forEach(function (s) { if (s.r) { if (s.r.ok) total += s.r.tot; else falta = true; tempoCarga += s.r.min; } });
+    var tempoPar = tempoP(paragens);
     var cartao = CEMES[+$('ep-cem').value] || {};
     var fimPct = Math.max(0, Math.round(socFim * 100));
     var h = '<div class="ep-bil"><div class="ep-eur">' + eur(total) + (falta ? ' +' : '') + '<small>' + (paragens.length ? 'a pagar pelo caminho, com o cartão ' + esc(cartao.k != null ? cartao.n : ($('ep-cemnome').value.trim() || 'que indicaste')) : 'sem paragens para carregar') + '</small></div>' +
-      '<ul><li><b>' + hm(rota.minutos + tempoCarga) + '</b> no total</li><li>' + km(D_) + '</li><li>' + (paragens.length ? paragens.length + (paragens.length === 1 ? ' paragem, ' : ' paragens, ') + hm(tempoCarga) + ' a carregar' : 'sem paragens') + '</li></ul></div>';
+      '<ul><li><b>' + hm(rota.minutos + tempoPar) + '</b> no total</li><li>' + km(D_) + '</li><li>' + (paragens.length ? paragens.length + (paragens.length === 1 ? ' paragem, ' : ' paragens, ') + hm(tempoCarga) + ' a carregar' : 'sem paragens') + '</li></ul></div>';
     if (falha) h += '<p class="ep-msg" style="display:block">' + esc(falha) + '</p>';
     if (aviso) h += '<p class="ep-msg ep-av" style="display:block">' + esc(aviso) + '</p>';
     var cr = $('ep-crit').value, op = $('ep-op').value, cal = [];
@@ -810,7 +817,7 @@
       }).join('') +
       '<li class="ep-pt ep-fimv"><span class="ep-n">B</span><span><span class="ep-km">' + km(D_ - kmAnt) + ' depois' + (paragens.length ? ' da última paragem' : ' da partida') + '</span><b>' + esc(B.nome) + '</b><small>Chegas com cerca de ' + fimPct + '% de bateria</small></span><span></span></li></ol>';
     if (falta) h += '<p class="ep-note">* Falta somar a energia do teu cartão nestes postos: escreve o preço por kWh do teu cartão.</p>';
-    if (paragens.length) cal.push('Tempo a carregar: cerca de ' + hm(tempoCarga) + '.');
+    if (paragens.length) cal.push('Tempo a carregar: cerca de ' + hm(tempoCarga) + '. O tempo total conta também ' + PARAGEM_MIN + ' minutos por paragem, para sair da estrada, estacionar e ligar o carro, e a ida e volta até ao posto.');
     if (paragens.length) cal.push('Estado das tomadas na última leitura da MOBI.E (' + esc(new Date(D.nap).toLocaleString('pt-PT', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })) + '). A disponibilidade pode mudar até chegares.');
     var aoMin = paragens.filter(function (s) { return s.r && s.r.t && s.r.t[1] > 0; });
     if (aoMin.length) cal.push((aoMin.length === 1 && paragens.length > 1 ? 'Um dos postos cobra' : (aoMin.length === 1 ? 'O posto cobra' : 'Há postos que cobram')) + ' ao minuto: o custo conta com o carro a carregar, em média, a 75% da potência do posto ou do carro (a mais baixa). Com frio ou com a bateria mais cheia, o carro carrega mais devagar e pagas mais.');
