@@ -189,6 +189,8 @@
     { n: 'MyEnable (Enable Mobility)', ate: '2026-12-31', k: 0.12 + TAR_MT, s: 0.1088, f: 'MyEnable: 0,12 €/kWh sem IVA no continente, até 31/12/2026. Somam-se as tarifas de acesso às redes (o planeador usa as de média tensão fora de vazio, 0,0812 €/kWh) e a tarifa da Mobi.E, 0,1088 € por carregamento.' },
     { n: 'Repsol', k: 0.2868, s: 0.1088, f: 'Repsol, pessoas singulares, em vigor desde 1/1/2026: 0,2868 €/kWh sem IVA, energia e redes incluídas, e 0,1088 € de ativação por carregamento.' },
     { n: 'Via Verde Electric', k: 0.148 + TAR_MT, s: 0.1088, f: 'Via Verde Electric: 0,148 €/kWh sem IVA. Somam-se as tarifas de acesso às redes (o planeador usa as de média tensão fora de vazio, 0,0812 €/kWh) e a tarifa da Mobi.E, 0,1088 € por carregamento. A mensalidade da Via Verde não entra na conta.' },
+    { n: 'myAtlante (Atlante)', tudo: 0.55, k: 0.12 + TAR_MT, s: 0.1088, f: 'myAtlante: nos postos rápidos e ultrarrápidos (50 kW ou mais) de qualquer operador pagas 0,55 €/kWh, já com energia, preço do posto, taxas e IVA. Nos postos lentos, a energia custa 0,12 €/kWh sem IVA e somam-se as tarifas de acesso às redes (o planeador usa 0,0812 €/kWh), o preço do posto e a tarifa da Mobi.E.' },
+    { n: 'myAtlante com AtlanteGo', tudo: 0.49, k: 0.10 + TAR_MT, s: 0.1088, f: 'myAtlante com a subscrição AtlanteGo: 0,49 €/kWh nos postos rápidos e ultrarrápidos (50 kW ou mais), tudo incluído. Nos postos lentos, 0,10 €/kWh sem IVA mais as restantes parcelas. A mensalidade da subscrição não entra na conta.' },
     { n: 'Outro: escreve o teu', k: null, s: null, f: 'Escreve os preços do teu cartão com IVA, como aparecem na app ou no tarifário, já com as tarifas de acesso às redes.' }
   ];
   CEMES = CEMES.filter(function (c) { return !c.ate || new Date() <= new Date(c.ate + 'T23:59:59'); }); // tarifários de campanha saem sozinhos no fim do prazo
@@ -197,7 +199,7 @@
   var f4 = function (v) { return (Math.round(v * 10000) / 10000).toFixed(4).replace('.', ','); };
   function mostrarPreco() {
     var ce = ceme();
-    $('ep-cemv').innerHTML = ce ? 'Preços com IVA. A cada carga soma-se o preço do posto.' : 'Escreve os preços do teu cartão, com IVA, como aparecem na app ou no tarifário.';
+    $('ep-cemv').innerHTML = tudoInc() ? 'Nos postos rápidos de 50 kW ou mais pagas ' + f4(tudoInc()).slice(0, 4) + ' €/kWh, tudo incluído. Os preços em baixo, com IVA, são os dos postos lentos, a que se soma o preço do posto.' : ce ? 'Preços com IVA. A cada carga soma-se o preço do posto.' : 'Escreve os preços do teu cartão, com IVA, como aparecem na app ou no tarifário.';
   }
   $('ep-cem').innerHTML = CEMES.map(function (c, i) { return '<option value="' + i + '">' + esc(c.n) + '</option>'; }).join('');
   function aplicarCeme() {
@@ -214,9 +216,12 @@
   ['ep-ceme', 'ep-cems'].forEach(function (id) { $(id).addEventListener('input', function () { $('ep-cem').value = String(CEMES.length - 1); $('ep-cemn').textContent = CEMES[CEMES.length - 1].f; mostrarPreco(); if (mapa) colorir(); }); });
   aplicarCeme();
   // custo de E kWh numa tomada; pw = potência média da carga (kW)
+  // tarifário de preço único nos postos rápidos (myAtlante): o preço já traz posto, taxas e IVA
+  function tudoInc() { var c = CEMES[+$('ep-cem').value]; return c && c.tudo ? c.tudo : null; }
   function custo(p, tm, E, pw) {
     var t = D.tar[tm[2]], c = cls(t); if (c !== 'opc') return null;
-    var min = E / pw * 60, ce = ceme();
+    var min = E / pw * 60, ce = ceme(), tu = tudoInc();
+    if (tu && (tm[0] === 1 || tm[0] === 2) && (tm[1] || 0) >= 50) return { c: c, min: min, tot: tu * E, tx: ivaDe(p), ok: true, t: t, tudo: tu };
     var base = t[0] * E + t[1] * min + t[2] + (ce ? ce.k * E + ce.s : 0) + 0.001 * E;
     var tx = ivaDe(p);
     return { c: c, min: min, tot: base * (1 + tx), tx: tx, ok: !!ce, t: t };
@@ -729,9 +734,10 @@
     h += '<p class="ep-note">Chegas ao destino com cerca de ' + Math.max(0, Math.round(socFim * 100)) + '% de bateria' + (paragens.length ? '. Preços com o cartão ' + esc(cartao.k != null ? cartao.n : 'que indicaste') + ' e IVA' : '') + '.' + (falta ? ' * Falta somar a energia do teu cartão nestes postos: escreve o preço por kWh do teu cartão.' : '') + '</p>';
     if (paragens.length) cal.push('Tempo a carregar: cerca de ' + hm(tempoCarga) + '.');
     if (paragens.length) cal.push('Estado das tomadas na última leitura da MOBI.E (' + esc(new Date(D.nap).toLocaleString('pt-PT', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })) + '). A disponibilidade pode mudar até chegares.');
-    var aoMin = paragens.filter(function (s) { return s.r && s.r.t && s.r.t[1] > 0; });
+    var aoMin = paragens.filter(function (s) { return s.r && !s.r.tudo && s.r.t && s.r.t[1] > 0; });
     if (aoMin.length) cal.push((aoMin.length === 1 && paragens.length > 1 ? 'Um dos postos cobra' : (aoMin.length === 1 ? 'O posto cobra' : 'Há postos que cobram')) + ' ao minuto: o custo conta com o carro a carregar, em média, a 75% da potência do posto ou do carro (a mais baixa). Com frio ou com a bateria mais cheia, o carro carrega mais devagar e pagas mais.');
-    if (paragens.length) cal.push('Custo de cada carga: preço do posto publicado pela MOBI.E, mais a energia e a ativação do cartão, mais o IEC, com IVA. A app do teu cartão pode mostrar descontos que aqui não entram.');
+    if (paragens.length && tudoInc()) cal.push('Custo de cada carga: o preço único da myAtlante nos postos rápidos, ' + f4(tudoInc()).slice(0, 4) + ' €/kWh, que já inclui o preço do posto, as taxas e o IVA.');
+    else if (paragens.length) cal.push('Custo de cada carga: preço do posto publicado pela MOBI.E, mais a energia e a ativação do cartão, mais o IEC, com IVA. A app do teu cartão pode mostrar descontos que aqui não entram.');
     cal.push('A ligação do Apple Maps com paragens funciona no iOS 18.4 e no macOS 15.4 ou posteriores.' + (paragens.length > 9 ? ' O Google Maps só recebe as primeiras 9 paragens.' : ''));
     var calHtml = '<details class="ep-calc"><summary>Como calculámos</summary>' + cal.map(function (t) { return '<p class="ep-note">' + t + '</p>'; }).join('') + '</details>';
     h += '<p class="ep-note" style="margin:14px 0 0;color:#e8edf5;font-weight:600">Enviar a viagem para o telemóvel</p>';
