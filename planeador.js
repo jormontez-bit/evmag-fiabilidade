@@ -174,12 +174,22 @@
   }
   // k e s: valores publicados pelos comercializadores, SEM IVA (verificados a 19/12/2026); no ecrã aparecem com IVA
   var IVA_CONT = 0.23;
+  // Tarifários verificados a 20/12/2026 nas páginas oficiais de cada comercializador. k e s: SEM IVA.
+  // k inclui sempre as tarifas de acesso às redes (TAR). Quem as publica à parte (MyEnable, Via Verde, EVIO, miio)
+  // fica com a TAR de 2026 para postos em média tensão fora de vazio somada: 0,0812 €/kWh (valor publicado pela EVIO).
+  // s: ativação por carregamento; a tarifa EGME de 2026 é 0,1088 €.
+  var TAR_MT = 0.0812;
   var CEMES = [
-    { n: 'Goldenergy (não cliente de eletricidade)', k: 0.2778, s: 0.1088, f: 'Tarifário Energia Base da Goldenergy para quem não é cliente de eletricidade: publicado como 0,2778 €/kWh sem IVA. Soma-se a ativação da Mobi.E, de 0,1088 € por carregamento sem IVA.' },
-    { n: 'Goldenergy (cliente de eletricidade)', k: 0.2222, s: 0.1088, f: 'Tarifário Energia Base da Goldenergy para clientes de eletricidade: publicado como 0,2222 €/kWh sem IVA. Soma-se a ativação da Mobi.E, de 0,1088 € por carregamento sem IVA.' },
-    { n: 'Repsol', k: 0.2868, s: 0.1088, f: 'Tarifário Repsol para pessoas singulares, em vigor desde 1/1/2026: publicado como 0,2868 €/kWh e 0,1088 € de ativação por carregamento, sem IVA.' },
-    { n: 'miio (sem subscrição)', ate: '2026-12-31', k: 0.24, s: 0.1088, f: 'Preço da miio sem subscrição: publicado como 0,24 €/kWh sem IVA, em campanha até 31/12/2026. Soma-se a ativação da Mobi.E, de 0,1088 € por carregamento sem IVA.' },
-    { n: 'Outro: escreve o teu', k: null, s: null, f: 'Escreve os preços do teu cartão com IVA, como aparecem na app ou no tarifário.' }
+    { n: 'Goldenergy (não cliente de eletricidade)', k: 0.2778, s: 0.1088, f: 'Goldenergy, tarifário Energia Base para quem não é cliente de eletricidade: 0,2778 €/kWh sem IVA, já com as tarifas de acesso às redes. Soma-se a ativação da Mobi.E, 0,1088 € por carregamento.' },
+    { n: 'Goldenergy (cliente de eletricidade)', k: 0.2222, s: 0.1088, f: 'Goldenergy, tarifário Energia Base para clientes de eletricidade: 0,2222 €/kWh sem IVA, já com as tarifas de acesso às redes. Soma-se a ativação da Mobi.E, 0,1088 € por carregamento.' },
+    { n: 'EVIO', k: 0.169 + TAR_MT, s: 0.15, f: 'EVIO: 0,169 €/kWh sem IVA (em vigor desde 1/8/2026) e 0,15 € por carregamento. Somam-se as tarifas de acesso às redes; o planeador usa as de média tensão fora de vazio, 0,0812 €/kWh.' },
+    { n: 'Iberdrola (não cliente)', k: 0.2486, s: 0.1088, f: 'Iberdrola, Cartão de Mobilidade Elétrica: 0,2486 €/kWh sem IVA, já com as tarifas de acesso às redes de 2026. Soma-se a tarifa da Mobi.E, 0,1088 € por carregamento.' },
+    { n: 'Iberdrola (cliente de eletricidade)', k: 0.1989, s: 0.1088, f: 'Iberdrola, Cartão de Mobilidade Elétrica com o desconto de 20% para clientes de eletricidade: 0,1989 €/kWh sem IVA, já com as tarifas de acesso às redes de 2026. Soma-se a tarifa da Mobi.E, 0,1088 € por carregamento.' },
+    { n: 'miio (sem subscrição)', k: 0.27 + TAR_MT, s: 0.1088, f: 'miio sem subscrição: 0,27 €/kWh sem IVA. A miio indica que ao preço se somam as tarifas de acesso às redes (o planeador usa as de média tensão fora de vazio, 0,0812 €/kWh) e as restantes taxas, como a ativação da Mobi.E (0,1088 €).' },
+    { n: 'MyEnable (Enable Mobility)', ate: '2026-12-31', k: 0.12 + TAR_MT, s: 0.1088, f: 'MyEnable: 0,12 €/kWh sem IVA no continente, até 31/12/2026. Somam-se as tarifas de acesso às redes (o planeador usa as de média tensão fora de vazio, 0,0812 €/kWh) e a tarifa da Mobi.E, 0,1088 € por carregamento.' },
+    { n: 'Repsol', k: 0.2868, s: 0.1088, f: 'Repsol, pessoas singulares, em vigor desde 1/1/2026: 0,2868 €/kWh sem IVA, energia e redes incluídas, e 0,1088 € de ativação por carregamento.' },
+    { n: 'Via Verde Electric', k: 0.148 + TAR_MT, s: 0.1088, f: 'Via Verde Electric: 0,148 €/kWh sem IVA. Somam-se as tarifas de acesso às redes (o planeador usa as de média tensão fora de vazio, 0,0812 €/kWh) e a tarifa da Mobi.E, 0,1088 € por carregamento. A mensalidade da Via Verde não entra na conta.' },
+    { n: 'Outro: escreve o teu', k: null, s: null, f: 'Escreve os preços do teu cartão com IVA, como aparecem na app ou no tarifário, já com as tarifas de acesso às redes.' }
   ];
   CEMES = CEMES.filter(function (c) { return !c.ate || new Date() <= new Date(c.ate + 'T23:59:59'); }); // tarifários de campanha saem sozinhos no fim do prazo
   // os campos mostram os preços COM IVA do continente; as contas usam-nos sem IVA e aplicam depois o IVA da região do posto
