@@ -186,6 +186,7 @@
     { n: 'Iberdrola (não cliente)', k: 0.2486, s: 0.1088, f: 'Iberdrola, Cartão de Mobilidade Elétrica: 0,2486 €/kWh sem IVA, já com as tarifas de acesso às redes de 2026. Soma-se a tarifa da Mobi.E, 0,1088 € por carregamento.' },
     { n: 'Iberdrola (cliente de eletricidade)', k: 0.1989, s: 0.1088, f: 'Iberdrola, Cartão de Mobilidade Elétrica com o desconto de 20% para clientes de eletricidade: 0,1989 €/kWh sem IVA, já com as tarifas de acesso às redes de 2026. Soma-se a tarifa da Mobi.E, 0,1088 € por carregamento.' },
     { n: 'miio (sem subscrição)', k: 0.27 + TAR_MT, s: 0.1088, f: 'miio sem subscrição: 0,27 €/kWh sem IVA. A miio indica que ao preço se somam as tarifas de acesso às redes (o planeador usa as de média tensão fora de vazio, 0,0812 €/kWh) e as restantes taxas, como a ativação da Mobi.E (0,1088 €).' },
+    { n: 'miio one (com subscrição)', k: 0.20 + TAR_MT, s: 0.1088, opDesc: { re: /power\s*dot/i, x: 0.55, ate: '2026-12-31' }, f: 'miio one: a energia fica 0,07 €/kWh mais barata, 0,20 €/kWh sem IVA, e somam-se as tarifas de acesso às redes (o planeador usa 0,0812 €/kWh) e a ativação da Mobi.E (0,1088 €). Nos postos Powerdot, o preço do posto tem 45% de desconto até 31/12/2026. A subscrição (4,99 €/mês ou 49,99 €/ano) não entra na conta.' },
     { n: 'MyEnable (Enable Mobility)', ate: '2026-12-31', k: 0.12 + TAR_MT, s: 0.1088, f: 'MyEnable: 0,12 €/kWh sem IVA no continente, até 31/12/2026. Somam-se as tarifas de acesso às redes (o planeador usa as de média tensão fora de vazio, 0,0812 €/kWh) e a tarifa da Mobi.E, 0,1088 € por carregamento.' },
     { n: 'Repsol', k: 0.2868, s: 0.1088, f: 'Repsol, pessoas singulares, em vigor desde 1/1/2026: 0,2868 €/kWh sem IVA, energia e redes incluídas, e 0,1088 € de ativação por carregamento.' },
     { n: 'Via Verde Electric', k: 0.148 + TAR_MT, s: 0.1088, f: 'Via Verde Electric: 0,148 €/kWh sem IVA. Somam-se as tarifas de acesso às redes (o planeador usa as de média tensão fora de vazio, 0,0812 €/kWh) e a tarifa da Mobi.E, 0,1088 € por carregamento. A mensalidade da Via Verde não entra na conta.' },
@@ -222,9 +223,10 @@
     var t = D.tar[tm[2]], c = cls(t); if (c !== 'opc') return null;
     var min = E / pw * 60, ce = ceme(), tu = tudoInc();
     if (tu && (tm[0] === 1 || tm[0] === 2) && (tm[1] || 0) >= 50) return { c: c, min: min, tot: tu * E, tx: ivaDe(p), ok: true, t: t, tudo: tu };
-    var base = t[0] * E + t[1] * min + t[2] + (ce ? ce.k * E + ce.s : 0) + 0.001 * E;
+    var cs = CEMES[+$('ep-cem').value], od = cs && cs.opDesc, fx = od && new Date() <= new Date(od.ate + 'T23:59:59') && od.re.test(D.ops[p[2]] || '') ? od.x : 1;
+    var base = (t[0] * E + t[1] * min + t[2]) * fx + (ce ? ce.k * E + ce.s : 0) + 0.001 * E;
     var tx = ivaDe(p);
-    return { c: c, min: min, tot: base * (1 + tx), tx: tx, ok: !!ce, t: t };
+    return { c: c, min: min, tot: base * (1 + tx), tx: tx, ok: !!ce, t: t, desc: fx < 1 };
   }
   function dcCarro() { var v = num($('ep-dc')); return v == null ? 100 : v; }
   // versões que a base do EVMag ainda não marca, mas que não têm carregamento rápido DC (confirmado pela marca)
