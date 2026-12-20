@@ -358,13 +358,22 @@
     camPostos.eachLayer(function (m) {
       if (!b.contains(m.getLatLng())) return;
       if (m.ac) { m.setStyle({ radius: mapa.getZoom() >= 11 ? 4.5 : 2.5 }); return; }
-      var r = m.r, col = !r || !r.ok || vis.length < 3 ? CINZA : r.tot <= q1 ? G : r.tot <= q2 ? Y : R;
+      var r = m.r, tu = tudoInc(), col = !r || !r.ok ? CINZA : tu ? (r.tot <= tu * 30 + 0.005 ? G : r.tot <= tu * 30 * 1.2 ? Y : R) : vis.length < 3 ? CINZA : r.tot <= q1 ? G : r.tot <= q2 ? Y : R;
       m.col = col; m.setStyle({ fillColor: col, radius: mapa.getZoom() >= 11 ? 7 : 5 });
     });
     zona(b); etiquetas(b);
   }
   // cartões do mais barato, da mediana e do mais caro na zona visível (clicáveis)
   function zona(b) {
+    var tu = tudoInc();
+    if (tu) {
+      KZ = [];
+      ['ep-k1', 'ep-k2', 'ep-k3'].forEach(function (id) { $(id).style.display = 'none'; });
+      var nr = 0, nl = 0; camPostos.eachLayer(function (m) { if (m.r && m.r.ok && b.contains(m.getLatLng())) { if (m.r.tudo) nr++; else nl++; } });
+      $('ep-zt').textContent = 'Com a ' + CEMES[+$('ep-cem').value].n + ', uma carga de 30 kWh custa ' + eur(tu * 30) + ' em qualquer posto rápido de 50 kW ou mais, seja de que operador for' + (nr ? ' (' + nr.toLocaleString('pt-PT') + ' nesta zona do mapa, a verde)' : '') + '. Os postos CCS mais lentos não têm preço único e aparecem a amarelo ou vermelho quando ficam mais caros. Para comparar os preços dos postos, escolhe outro cartão.';
+      return;
+    }
+    ['ep-k1', 'ep-k2', 'ep-k3'].forEach(function (id) { $(id).style.display = ''; });
     var l = []; camPostos.eachLayer(function (m) { if (m.r && m.r.ok && b.contains(m.getLatLng())) l.push(m); });
     l.sort(function (a, c) { return a.r.tot - c.r.tot; });
     // com menos de 3 postos não se repete o mesmo posto em vários cartões
