@@ -20,6 +20,10 @@ button,input,select{font:inherit;font-size:16px;color:inherit}
 .num{font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<style>/* dentro de um iframe, a altura do ecrã (vh) mudaria com o próprio iframe: usa-se a altura do ecrã do aparelho */
+html.emb .hero{height:min(calc(var(--vhx) * 80),820px)}
+@media(max-width:640px){html.emb .hero{height:auto}html.emb #map{height:calc(var(--vhx) * 55)}}</style>
+<script>if(window.parent!==window){document.documentElement.classList.add('emb');document.documentElement.style.setProperty('--vhx',(screen.height||800)/100+'px')}</script>
 </head>
 <body>
 
