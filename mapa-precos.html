@@ -231,6 +231,8 @@ const TAR_MT=0.0812; // tarifas de acesso às redes 2026, média tensão fora de
 const CEMES=[
  {n:'Goldenergy (não cliente de eletricidade)',k:0.2778,s:0.1088,f:'Goldenergy, Energia Base: 0,3417 €/kWh com IVA, já com as tarifas de acesso às redes, mais a ativação da Mobi.E.'},
  {n:'Goldenergy (cliente de eletricidade)',k:0.2222,s:0.1088,f:'Goldenergy, Energia Base para clientes de eletricidade: 0,2733 €/kWh com IVA, mais a ativação da Mobi.E.'},
+ {n:'EDP Charge (não cliente de energia EDP)',k:0.2678,s:0.1088,f:'EDP Charge: 0,3294 €/kWh com IVA, já com as tarifas de acesso às redes, mais a tarifa da Mobi.E.'},
+ {n:'EDP Charge (cliente de energia EDP)',k:0.2142,s:0.1088,f:'EDP Charge com o desconto de 20% para clientes de energia da EDP Comercial: 0,2635 €/kWh com IVA, mais a tarifa da Mobi.E.'},
  {n:'EVIO',k:0.169+TAR_MT,s:0.15,f:'EVIO: 0,169 €/kWh sem IVA e 0,15 € por carregamento, mais as tarifas de acesso às redes (contamos 0,0812 €/kWh).'},
  {n:'Iberdrola (não cliente)',k:0.2486,s:0.1088,f:'Iberdrola, Cartão de Mobilidade Elétrica: 0,3058 €/kWh com IVA, já com as tarifas de acesso às redes, mais a tarifa da Mobi.E.'},
  {n:'Iberdrola (cliente de eletricidade)',k:0.1989,s:0.1088,f:'Iberdrola, com o desconto de 20% para clientes de eletricidade: 0,2446 €/kWh com IVA, mais a tarifa da Mobi.E.'},
@@ -238,6 +240,7 @@ const CEMES=[
  {n:'miio one (com subscrição)',k:0.20+TAR_MT,s:0.1088,opDesc:{re:/power\s*dot/i,x:0.55,ate:'2026-12-31'},f:'miio one: 0,20 €/kWh sem IVA, mais as tarifas de acesso às redes e a ativação da Mobi.E. Nos postos Powerdot, o preço do posto tem 45% de desconto até 31/12/2026. A subscrição (4,99 €/mês) não entra na conta.'},
  {n:'MyEnable (Enable Mobility)',ate:'2026-12-31',k:0.12+TAR_MT,s:0.1088,f:'MyEnable: 0,12 €/kWh sem IVA até 31/12/2026, mais as tarifas de acesso às redes (contamos 0,0812 €/kWh) e a tarifa da Mobi.E.'},
  {n:'Repsol',k:0.2868,s:0.1088,f:'Repsol, pessoas singulares: 0,3528 €/kWh com IVA, energia e redes incluídas, mais 0,1088 € de ativação (sem IVA).'},
+ {n:'Repsol (empresas)',k:0.262,s:0.1088,f:'Repsol, tarifário para empresas: 0,3223 €/kWh com IVA, energia e redes incluídas, mais 0,1088 € de ativação (sem IVA).'},
  {n:'Via Verde Electric',k:0.148+TAR_MT,s:0.1088,f:'Via Verde Electric: 0,148 €/kWh sem IVA, mais as tarifas de acesso às redes (contamos 0,0812 €/kWh) e a tarifa da Mobi.E. A mensalidade não entra na conta.'},
  {n:'myAtlante (Atlante)',tudo:0.55,k:0.12+TAR_MT,s:0.1088,f:'myAtlante: nos postos rápidos de 50 kW ou mais, preço único de 0,55 €/kWh com tudo incluído (posto, taxas e IVA). Nos postos lentos, 0,12 €/kWh sem IVA mais as restantes parcelas.'},
  {n:'myAtlante com AtlanteGo',tudo:0.49,k:0.10+TAR_MT,s:0.1088,f:'myAtlante com AtlanteGo: 0,49 €/kWh tudo incluído nos postos rápidos de 50 kW ou mais; nos lentos, 0,10 €/kWh sem IVA mais as restantes parcelas. A subscrição não entra na conta.'},
