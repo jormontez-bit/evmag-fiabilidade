@@ -180,6 +180,7 @@
   // s: ativação por carregamento; a tarifa EGME de 2026 é 0,1088 €.
   var TAR_MT = 0.0812;
   var CEMES = [
+    { n: 'Escolhe o teu cartão', k: null, s: null, nenhum: true, f: 'Escolhe na lista o cartão ou a app com que pagas os carregamentos. Se não estiver na lista, escolhe "Outro" e escreve os preços.' },
     { n: 'Galp Electric (fora de vazio, das 8h às 22h)', k: 0.2895, s: 0.1088, f: 'Galp Electric, tabela em vigor desde 1/10/2026: 0,2895 €/kWh sem IVA fora de vazio, já com as tarifas de acesso às redes, mais 0,1088 € por carregamento (tarifa da Mobi.E).' },
     { n: 'Galp Electric (vazio, das 22h às 8h)', k: 0.2149, s: 0.1088, f: 'Galp Electric, tabela em vigor desde 1/10/2026: 0,2149 €/kWh sem IVA em vazio (ciclo diário, das 22h às 8h), já com as tarifas de acesso às redes, mais 0,1088 € por carregamento.' },
     { n: 'Goldenergy (não cliente de eletricidade)', k: 0.2778, s: 0.1088, f: 'Goldenergy, tarifário Energia Base para quem não é cliente de eletricidade: 0,2778 €/kWh sem IVA, já com as tarifas de acesso às redes. Soma-se a ativação da Mobi.E, 0,1088 € por carregamento.' },
@@ -210,10 +211,10 @@
   var f4 = function (v) { return (Math.round(v * 10000) / 10000).toFixed(4).replace('.', ','); };
   function mostrarPreco() {
     var ce = ceme();
-    $('ep-cemv').innerHTML = tudoInc() ? 'Nos postos rápidos de 50 kW ou mais pagas ' + f4(tudoInc()).slice(0, 4) + ' €/kWh, tudo incluído. Os preços em baixo, com IVA, são os dos postos lentos, a que se soma o preço do posto.' : ce ? 'Preços com IVA. A cada carga soma-se o preço do posto.' : 'Escreve os preços do teu cartão, com IVA, como aparecem na app ou no tarifário.';
+    $('ep-cemv').innerHTML = tudoInc() ? 'Nos postos rápidos de 50 kW ou mais pagas ' + f4(tudoInc()).slice(0, 4) + ' €/kWh, tudo incluído. Os preços em baixo, com IVA, são os dos postos lentos, a que se soma o preço do posto.' : CEMES[+$('ep-cem').value].nenhum ? 'Escolhe o teu cartão para veres quanto custa cada carga.' : ce ? 'Preços com IVA. A cada carga soma-se o preço do posto.' : 'Escreve os preços do teu cartão, com IVA, como aparecem na app ou no tarifário.';
   }
   $('ep-cem').innerHTML = CEMES.map(function (c, i) { return '<option value="' + i + '">' + esc(c.n) + '</option>'; }).join('');
-  $('ep-cem').value = String(Math.max(0, CEMES.findIndex(function (c) { return /^Goldenergy \(não/.test(c.n); }))); // tarifário de exemplo
+  $('ep-cem').value = '0'; // sem cartão escolhido à partida
   function aplicarCeme() {
     var c = CEMES[+$('ep-cem').value];
     if (c.k != null) { $('ep-ceme').value = f4(c.k * (1 + IVA_CONT)); $('ep-cems').value = f4(c.s * (1 + IVA_CONT)); }
@@ -224,7 +225,7 @@
   }
   $('ep-cem').addEventListener('change', aplicarCeme);
   // "Outro": abre as opções para o leitor escrever os preços do seu cartão
-  $('ep-cem').addEventListener('change', function () { if (CEMES[+$('ep-cem').value].k == null) $('ep-ceme').focus(); });
+  $('ep-cem').addEventListener('change', function () { if (CEMES[+$('ep-cem').value].k == null && !CEMES[+$('ep-cem').value].nenhum) $('ep-ceme').focus(); });
   ['ep-ceme', 'ep-cems'].forEach(function (id) { $(id).addEventListener('input', function () { $('ep-cem').value = String(CEMES.length - 1); $('ep-cemn').textContent = CEMES[CEMES.length - 1].f; mostrarPreco(); if (mapa) colorir(); }); });
   aplicarCeme();
   // custo de E kWh numa tomada; pw = potência média da carga (kW)
@@ -482,6 +483,7 @@
     if (!wltp) { falta('ep-wltp', 'Falta a autonomia oficial do carro, em quilómetros: escreve-a em Mais opções (vem na ficha técnica).'); return; }
     if (!bat) { falta('ep-bat', 'Falta a capacidade da bateria do carro, em kWh: escreve-a em Mais opções (vem na ficha técnica).'); return; }
     if (num($('ep-dc')) == null) { falta('ep-dc', 'Falta a potência máxima de carga rápida do carro, em kW: escreve-a em Mais opções (vem na ficha técnica; 0 se o carro não tiver carregamento rápido).'); return; }
+    if (CEMES[+$('ep-cem').value].nenhum) { msg('Escolhe o teu cartão de carregamento na lista, ou "Outro" para escreveres os preços.'); $('ep-cem').focus(); return; }
     if (soc0 <= MIN_SOC || soc0 > 1) { msg('A bateria à partida tem de estar entre 21% e 100%.'); return; }
     var Rk = wltp * fat; // autonomia real com bateria cheia
     var bt = $('ep-go'); bt.disabled = true; bt.textContent = 'A calcular…';
