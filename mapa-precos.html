@@ -41,7 +41,7 @@ html.emb .hero{height:min(calc(var(--vhx) * 80),820px)}
 .seg button[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#032514;font-weight:700}
 .f{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
 .f label{display:flex;flex-direction:column;justify-content:flex-end;gap:3px;font-size:12px;color:#9fb0c8}
-.f input{height:44px;border-radius:10px;border:1px solid #ffffff26;background:#ffffff0d;color:#fff;padding:0 10px;width:100%}
+.f input{height:44px;border-radius:10px;border:1px solid #ffffff26;background:#ffffff0d;color:#fff;padding:0 10px;width:100%;color-scheme:dark}.f input[type=number]::-webkit-inner-spin-button,.f input[type=number]::-webkit-outer-spin-button{opacity:1;height:34px;cursor:pointer}.f .dica{margin:-4px 0 0;font-size:11px;line-height:1.4;color:#9fb0c8}
 @media(max-height:760px){#cemn{display:none}}.f select{height:44px;border-radius:10px;border:1px solid #ffffff26;background:#16213a;color:#fff;padding:0 8px;width:100%}.f .w{grid-column:1/-1}
 .kwh{display:flex;align-items:center;gap:10px;margin-top:12px}
 .kwh input{flex:1;accent-color:var(--g);height:44px}
@@ -94,6 +94,7 @@ html.emb .hero{height:min(calc(var(--vhx) * 80),820px)}
    <label>Carro em AC (kW)<input id="ac" type="number" min="2" max="22" step="0.1" value="11"></label>
    <label>Carro em DC (kW)<input id="dc" type="number" min="20" max="400" step="5" value="150"></label>
    <label>Preço, com IVA (€/kWh)<input id="ceme" type="text" inputmode="decimal" value="0,3528" autocomplete="off"></label>
+   <p class="w dica">Em AC e em DC, põe a potência máxima de carregamento que o teu carro aceita (vem na ficha técnica). É com ela que estimamos o tempo de carga e o custo nos postos que cobram ao minuto.</p>
    <label class="w">Ir para um concelho<input id="q" list="mlist" placeholder="Escreve um concelho"><datalist id="mlist"></datalist></label>
   </div>
  </div>
