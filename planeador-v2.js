@@ -580,7 +580,7 @@
     SEM_DESCER = true; try { planear.apply(null, ultimo); } finally { SEM_DESCER = false; }
   }); });
   // Portugal continental (contorno simplificado, com margem no mar), Madeira e Açores
-  var PT_POL = [[41.87,-8.95],[42.05,-8.66],[42.16,-8.20],[41.87,-8.18],[41.93,-7.80],[41.95,-7.45],[42.00,-7.00],[41.98,-6.55],[41.68,-6.53],[41.50,-6.18],[41.03,-6.78],[40.73,-6.88],[40.25,-6.93],[39.82,-6.97],[39.40,-7.28],[39.05,-7.03],[38.88,-7.02],[38.70,-7.27],[38.38,-7.30],[38.13,-6.93],[37.95,-7.25],[37.55,-7.43],[37.47,-7.47],[37.17,-7.38],[36.90,-7.90],[36.92,-9.05],[37.90,-8.95],[38.75,-9.60],[39.36,-9.50],[40.64,-8.85],[41.15,-8.80]];
+  var PT_POL = [[41.87,-8.95],[42.05,-8.66],[42.16,-8.20],[41.87,-8.18],[41.93,-7.80],[41.86,-7.45],[41.95,-7.15],[42.00,-7.00],[41.98,-6.55],[41.68,-6.53],[41.50,-6.18],[41.03,-6.78],[40.73,-6.88],[40.25,-6.93],[39.82,-6.97],[39.40,-7.28],[39.05,-7.03],[38.88,-7.02],[38.70,-7.27],[38.38,-7.30],[38.13,-6.93],[37.95,-7.25],[37.55,-7.43],[37.47,-7.47],[37.30,-7.425],[37.17,-7.415],[36.90,-7.90],[36.92,-9.05],[37.90,-8.95],[38.75,-9.60],[39.36,-9.50],[40.64,-8.85],[41.15,-8.80]];
   function emPT(lat, lng) {
     if (lat > 32.3 && lat < 33.2 && lng > -17.4 && lng < -16.1) return true; // Madeira e Porto Santo
     if (lat > 36.8 && lat < 39.9 && lng > -31.5 && lng < -24.8) return true; // Açores
@@ -594,7 +594,7 @@
   function foraPT() {
     var fa = A && !emPT(A.lat, A.lng), fb = B && !emPT(B.lat, B.lng);
     if (!fa && !fb) return '';
-    return (fa && fb ? 'A partida e o destino ficam' : fa ? 'A partida fica' : 'O destino fica') + ' fora de Portugal. O planeador só conhece os postos da rede MOBI.E, em Portugal: não planeia cargas do outro lado da fronteira e a autonomia à chegada pode não chegar.';
+    return (fa && fb ? 'A partida e o destino ficam' : fa ? 'A partida fica' : 'O destino fica') + ' fora de Portugal. O planeador só conhece os postos da rede MOBI.E, em Portugal: não planeia cargas do outro lado da fronteira e a bateria com que chegas pode ser menor do que a indicada.';
   }
   function planear(rota, Rk, bat, soc0) {
     // distância acumulada ao longo da linha
