@@ -1,0 +1,36 @@
+name: Moradas dos postos (OpenStreetMap)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * 1'   # todas as segundas-feiras
+
+permissions:
+  contents: write
+
+jobs:
+  moradas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Bibliotecas
+        run: pip install osmium numpy scipy
+      - name: Extrato OSM de Portugal (Geofabrik) e lista de postos
+        run: |
+          curl -sSfL -o portugal.osm.pbf https://download.geofabrik.de/europe/portugal-latest.osm.pbf
+          curl -sSfL -o precos.json "https://jormontez-bit.github.io/evmag-fiabilidade/precos.json?t=$(date +%s)"
+          ls -la portugal.osm.pbf precos.json
+      - name: Calcular moradas
+        run: python ferramentas/moradas.py portugal.osm.pbf precos.json moradas.json
+      - name: Guardar no ramo moradas
+        run: |
+          mkdir out && cp moradas.json out/ && cd out
+          git init -q -b moradas
+          git config user.name "evmag-recolha"
+          git config user.email "evmag-recolha@users.noreply.github.com"
+          git add -A && git commit -q -m "Moradas em $(date -u +%Y-%m-%d)"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" moradas
