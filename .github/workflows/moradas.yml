@@ -26,9 +26,17 @@ jobs:
           ls -la portugal.osm.pbf precos.json
       - name: Calcular moradas
         run: python ferramentas/moradas.py portugal.osm.pbf precos.json moradas.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Moradas oficiais do Mobi.Data (com as do OpenStreetMap onde faltarem)
+        continue-on-error: true
+        run: |
+          mkdir -p out && cp moradas.json out/moradas.json
+          node ferramentas/moradas-mobie.mjs precos.json out/moradas-finais.json
       - name: Guardar no ramo moradas
         run: |
-          mkdir out && cp moradas.json out/ && cd out
+          mkdir -p out && cp moradas.json out/ && cd out
           git init -q -b moradas
           git config user.name "evmag-recolha"
           git config user.email "evmag-recolha@users.noreply.github.com"
