@@ -95,7 +95,7 @@ function montar(nap, T) {
 }
 
 // código do planeador, servido junto com os dados (o WordPress altera JavaScript colado nas páginas)
-try { fs.mkdirSync(DIR_SAIDA, { recursive: true }); for (const f of fs.readdirSync(new URL('.', import.meta.url))) { if (/^planeador(-v\d+)?\.js$/.test(f)) fs.copyFileSync(new URL('./' + f, import.meta.url), path.join(DIR_SAIDA, f)); } } catch (e) { console.error('planeador:', e.message); }
+try { fs.mkdirSync(DIR_SAIDA, { recursive: true }); for (const f of fs.readdirSync(new URL('.', import.meta.url))) { if (/^planeador(-v\d+)?\.js$|^mapa-precos\.html$|^costa\.json$/.test(f)) fs.copyFileSync(new URL('./' + f, import.meta.url), path.join(DIR_SAIDA, f)); } } catch (e) { console.error('planeador:', e.message); }
 
 // ---------- correr ----------
 try {

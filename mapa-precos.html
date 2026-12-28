@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quanto custa carregar aqui</title>
+<meta name="claude:search" content="Mapa noturno dos postos de carregamento públicos em Portugal, com cada posto a brilhar em verde, amarelo ou vermelho conforme o preço da mesma carga em relação aos postos visíveis. O leitor define a sessão (kWh, tipo de tomada, potência do carro), vê uma frase que resume a diferença de preço na zona, um histograma e a conta detalhada de cada tomada. Comparador de preços de carregamento, semelhante a um mapa de preços de combustível.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a1020);--ink:light-dark(#0F172A,#e8edf5);--mut:light-dark(#5b6678,#97a3b6);--line:light-dark(#e3e7ee,#223049);--card:light-dark(#f3f5f9,#121b2e);--night:#070d1a;--g:#02B169;--y:#F2B233;--r:#E0365F;--glass:rgba(10,17,33,.78)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Montserrat,Inter,sans-serif;font-weight:800;line-height:1.05;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.scroll{overflow-x:auto}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{position:relative;background:var(--night);color:#fff;height:min(86vh,820px);min-height:560px;overflow:hidden;touch-action:none}
+#map{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+#map:active{cursor:grabbing}
+.ttl{position:absolute;left:20px;top:18px;max-width:min(560px,calc(100% - 90px));pointer-events:none}
+.ttl .lab{color:var(--g);font:600 13px Inter;margin:0 0 8px;letter-spacing:.01em}
+.ttl h1{font-size:clamp(32px,5.2vw,54px);text-shadow:0 2px 24px #000a}
+.ttl p{margin:10px 0 0;color:#b9c5d8;max-width:46ch;font-size:15px;text-shadow:0 1px 12px #000}
+.panel{position:absolute;left:16px;bottom:16px;width:min(380px,calc(100% - 32px));background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid #ffffff1f;border-radius:16px;padding:14px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{height:38px;padding:0 12px;border-radius:19px;border:1px solid #ffffff2e;background:transparent;color:#dfe6f1;cursor:pointer;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#032514;font-weight:700}
+.f{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.f label{display:flex;flex-direction:column;justify-content:flex-end;gap:3px;font-size:12px;color:#9fb0c8}
+.f input{height:44px;border-radius:10px;border:1px solid #ffffff26;background:#ffffff0d;color:#fff;padding:0 10px;width:100%}
+@media(max-height:760px){#cemn{display:none}}.f select{height:44px;border-radius:10px;border:1px solid #ffffff26;background:#16213a;color:#fff;padding:0 8px;width:100%}.f .w{grid-column:1/-1}
+.kwh{display:flex;align-items:center;gap:10px;margin-top:12px}
+.kwh input{flex:1;accent-color:var(--g);height:44px}
+.kwh b{font:800 22px Montserrat;min-width:3.6em;text-align:right}
+.zm{position:absolute;right:16px;top:18px;display:flex;flex-direction:column;gap:6px}
+.zm button{width:44px;height:44px;border-radius:12px;border:1px solid #ffffff26;background:var(--glass);color:#fff;font-size:20px;cursor:pointer;backdrop-filter:blur(10px)}
+.zm .t{font-size:12px;font-weight:600}
+.tip{position:absolute;pointer-events:none;background:#fff;color:#0F172A;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.3;box-shadow:0 8px 30px #0008;transform:translate(-50%,calc(-100% - 14px));white-space:nowrap;display:none}
+.tip b{font:800 16px Montserrat}
+.msg{position:absolute;right:70px;top:18px;max-width:280px;background:var(--glass);border:1px solid #ffffff26;border-radius:12px;padding:10px 12px;font-size:13px;color:#dfe6f1;display:none;backdrop-filter:blur(10px)}
+#loc{font-size:20px}
+.trip{position:absolute;right:16px;bottom:16px;width:min(340px,calc(100% - 32px));background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid #ffffff1f;border-radius:16px;padding:14px;display:none}
+.trip h4{margin:0 0 6px;font:800 16px Montserrat;display:flex;justify-content:space-between;gap:8px}
+.trip ol{margin:0 0 10px;padding:0;list-style:none;font-size:14px;color:#dfe6f1;max-height:150px;overflow:auto}
+.trip li{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.trip li button{border:0;background:none;color:#9fb0c8;font-size:18px;width:32px;height:32px;cursor:pointer}
+.trip .row{display:flex;gap:6px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600;font-size:14px;text-decoration:none;cursor:pointer}
+.btn.pri{background:var(--g);border-color:var(--g);color:#032514}
+.trip .btn{border-color:#ffffff2e;background:transparent;color:#fff}.trip .btn.pri{background:var(--g);color:#032514}
+.nav{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 6px}
+@media(max-width:640px){.trip{position:relative;right:auto;bottom:auto;width:auto;border-radius:0;border:0;background:#0d1528}}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:#9fb0c8;font-size:15px}
+@media(max-width:640px){.hero{height:auto;min-height:0;display:flex;flex-direction:column}#map{position:relative;height:62vh}.ttl{left:14px;top:14px}.ttl p{display:none}.panel{position:relative;left:auto;bottom:auto;width:auto;margin:0;border-radius:0;border:0;background:#0d1528}}
+</style>
+<section class="hero" id="box">
+ <canvas id="map" aria-label="Mapa dos postos de carregamento, cada um com a cor do preço"></canvas>
+ <div class="load" id="load">A carregar os preços…</div>
+ <div class="ttl">
+  <p class="lab">Ferramenta EVMag</p>
+  <h1>Quanto custa carregar aqui</h1>
+  <p>Cada ponto é um posto público. O mapa abre onde estás. A cor diz se a tua carga fica mais barata ou mais cara do que nos outros postos à volta.</p>
+ </div>
+ <div class="zm">
+  <button id="zi" aria-label="Aproximar">+</button><button id="zo" aria-label="Afastar">−</button>
+  <button class="t" id="loc" aria-label="Ir para onde estou" title="Onde estou">◎</button><button class="t" data-r="pt" aria-label="Continente">PT</button><button class="t" data-r="ma" aria-label="Madeira">MA</button><button class="t" data-r="az" aria-label="Açores">AÇ</button>
+ </div>
+ <div class="tip" id="tip"></div><div class="msg" id="msg" role="status"></div>
+ <div class="trip" id="trip" aria-live="polite"></div>
+ <div class="panel">
+  <div class="seg" id="tipo" role="group" aria-label="Tipo de carregamento">
+   <button data-t="all" aria-pressed="true">Todas</button>
+   <button data-t="ac" aria-pressed="false">AC Tipo 2</button>
+   <button data-t="dc" aria-pressed="false">DC CCS</button>
+   <button data-t="hpc" aria-pressed="false">≥150 kW</button>
+  </div>
+  <div class="kwh"><input id="e" type="range" min="5" max="80" step="1" value="30" aria-label="Energia a carregar em kWh"><b class="num" id="ev">30 kWh</b></div>
+  <div class="f">
+   <label class="w">O teu cartão de carregamento<select id="cem"></select><small id="cemn" style="color:#9fb0c8;font-size:11px;line-height:1.35"></small></label>
+   <label>Carro em AC (kW)<input id="ac" type="number" min="2" max="22" step="0.1" value="11"></label>
+   <label>Carro em DC (kW)<input id="dc" type="number" min="20" max="400" step="5" value="150"></label>
+   <label>Preço, com IVA (€/kWh)<input id="ceme" type="text" inputmode="decimal" value="0,3528" autocomplete="off"></label>
+   <label class="w">Ir para um concelho<input id="q" list="mlist" placeholder="Escreve um concelho"><datalist id="mlist"></datalist></label>
+  </div>
+ </div>
+</section>
+
+<style>
+.find{background:var(--night);color:#fff;padding:28px 0 30px;border-top:1px solid #ffffff14}
+.find h2{font-size:clamp(26px,3.8vw,42px);max-width:26ch}
+.find h2 em{font-style:normal;color:var(--g)}
+.find h2 em+em{color:var(--r)}
+.kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:22px}
+.kpi div,.kpi button{border-radius:14px;padding:14px 16px 12px;background:#ffffff12;color:#fff;border:0;text-align:left;font:inherit}
+.kpi button{cursor:pointer;transition:transform .15s,box-shadow .15s}.kpi button:hover{transform:translateY(-2px);box-shadow:0 8px 24px #0006}.kpi button:disabled{cursor:default;transform:none;box-shadow:none;opacity:.6}
+.kpi small{display:block;font-size:13px;margin-top:6px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kn{margin:14px 0 0;font-size:14px;color:#b9c5d8;max-width:80ch}
+.kpi .cg{background:var(--g);color:#032514}.kpi .cy{background:var(--y);color:#3a2500}.kpi .cr{background:var(--r);color:#fff}
+.kpi b{display:block;font:800 clamp(24px,3vw,36px)/1.1 Montserrat}
+.kpi span{font-size:14px;font-weight:500}
+@media(max-width:640px){.kpi{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="find">
+ <div class="wrap">
+  <h2 id="head">A carregar…</h2>
+  <div class="kpi num">
+   <button class="cg" id="b1" disabled><b id="k1">–</b><span>o mais barato</span><small id="s1"></small></button>
+   <button class="cy" id="b2" disabled><b id="k2">–</b><span>a mediana</span><small id="s2"></small></button>
+   <button class="cr" id="b3" disabled><b id="k3">–</b><span>o mais caro</span><small id="s3"></small></button>
+   <div><b id="k4">–</b><span>postos comparados</span></div>
+  </div>
+  <p class="kn" id="kn"></p>
+ </div>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;padding:28px 16px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+.two h3{font-size:22px;margin-bottom:4px}
+.hint{color:var(--mut);font-size:14px;margin:0 0 14px}
+#hist{width:100%;height:190px;display:block}
+.cheap{list-style:none;margin:18px 0 0;padding:0;counter-reset:c}
+.cheap li button{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;padding:10px 6px;border:0;border-bottom:1px solid var(--line);background:none;cursor:pointer;min-height:52px;border-radius:8px}
+.cheap li button:hover{background:var(--card)}
+.cheap .n{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:800 14px Montserrat;color:#032514}
+.cheap b{font-size:16px}.cheap .p{font:800 17px Montserrat;padding:6px 10px;border-radius:10px;color:#032514}
+.cheap small{display:block;color:var(--mut);font-size:13px}
+.det{background:var(--card);border-radius:16px;padding:18px;position:relative}
+.det .sub{color:var(--mut);font-size:14px;margin:2px 0 12px}.det .mor{font-size:15px;font-weight:600;margin:4px 0 0;line-height:1.35}.det .mor small{display:block;font-weight:400;font-size:11px;color:var(--mut);margin-top:2px}
+.empty{color:var(--mut);border:2px dashed var(--line);border-radius:16px;padding:28px;text-align:center}
+.tom{border-top:1px solid var(--line);padding:14px 0 6px}
+.tom .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.tom .hd span{font-weight:600}
+.tom .tot{font:800 22px Montserrat;padding:4px 12px;border-radius:10px;background:var(--line)}
+.stk{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:10px 0 8px;background:var(--line)}
+.stk i{display:block;height:100%}
+.lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut)}
+.lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.tag{display:inline-block;font-size:12px;padding:3px 9px;border-radius:10px;background:var(--line);color:var(--ink);font-weight:500;margin:8px 4px 0 0}
+.tag.w{background:#fdecc8;color:#6b4500}
+.tag.bad{background:#fbd5de;color:#7a0f2b}
+.x{position:absolute;right:8px;top:8px;border:0;background:none;font-size:24px;cursor:pointer;width:44px;height:44px;color:var(--mut)}
+</style>
+<section class="two wrap">
+ <div>
+  <h3>Como se distribuem os preços nesta zona</h3>
+  <p class="hint" id="hh">Custo da tua carga em cada posto visível no mapa.</p>
+  <canvas id="hist" aria-label="Histograma do custo da carga nos postos visíveis"></canvas>
+  <h3 style="margin-top:26px">Os mais baratos à vista</h3>
+  <ul class="cheap" id="list"></ul>
+ </div>
+ <div id="det"><div class="empty">Toca num ponto do mapa ou num posto da lista para veres a conta, tomada a tomada.</div></div>
+</section>
+
+<style>
+.ops{background:var(--card);padding:30px 0 34px}
+.ops h2{font-size:clamp(26px,3.6vw,38px);margin-bottom:6px}
+.ops p{color:var(--mut);margin:0 0 18px;max-width:75ch}
+.rng{display:grid;grid-template-columns:minmax(110px,180px) minmax(0,1fr) 72px;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.rng .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rng .nm small{display:block;font-weight:400;color:var(--mut);font-size:12px}
+.tr{position:relative;height:22px}
+.tr .bx{position:absolute;top:7px;height:8px;border-radius:4px;opacity:.35}
+.tr .md{position:absolute;top:3px;width:16px;height:16px;border-radius:50%;margin-left:-8px;border:3px solid var(--card)}
+.rng .v{font:800 17px Montserrat;text-align:right}
+.rng.na .v{color:var(--mut);font:500 13px Inter}
+.ax{display:grid;grid-template-columns:minmax(110px,180px) minmax(0,1fr) 72px;gap:10px;font-size:12px;color:var(--mut);margin-top:6px}
+.ax div{display:flex;justify-content:space-between}
+</style>
+<section class="ops">
+ <div class="wrap">
+  <h2 id="oh">A mesma carga, operador a operador</h2>
+  <p id="opsd"></p>
+  <div id="opr"></div>
+  <div class="ax"><span></span><div id="axl"></div><span></span></div>
+ </div>
+</section>
+
+<style>
+.met{padding:28px 0 40px}
+.met h2{font-size:24px;margin-bottom:10px}
+.met li{margin-bottom:8px;max-width:80ch;color:var(--mut)}
+.met li strong{color:var(--ink)}
+</style>
+<section class="met">
+ <div class="wrap">
+  <h2>Como se faz a conta</h2>
+  <ul>
+   <li>Preços: ficheiro oficial de estado da rede MOBI.E (DATEX II, Ponto de Acesso Nacional), publicado a <span id="m1"></span>. Localização, operador e potência das tomadas: Mobi.Data, ficheiro de <span id="m2"></span>. Os preços e o estado das tomadas são lidos de novo a cada meia hora. A morada de cada posto é aproximada: os ficheiros da MOBI.E não a incluem, por isso vem do OpenStreetMap (© contribuidores do OpenStreetMap), a partir das coordenadas, para cerca de 94% dos postos.</li>
+   <li>Custo = kWh × preço por kWh + minutos × preço por minuto + preço por sessão. Os minutos são estimados: em AC, a energia a dividir pela potência mais baixa entre a tomada e o carro; em DC, pela mesma potência a 75%, porque a carga abranda com a bateria cheia. O tempo de ocupação depois da carga não entra.</li>
+   <li>Os preços que a MOBI.E publica são a tarifa do operador do posto. A ferramenta soma-lhe a energia do comercializador do cartão que escolhes na lista (por defeito, o tarifário Repsol de 2026: 0,3528 €/kWh com IVA; preços oficiais de cada comercializador, verificados a 20/12/2026), a ativação de 0,1088 € por carregamento, o imposto especial de consumo (0,001 €/kWh) e o IVA. Todos os valores que vês, incluindo cada parcela da conta e os preços do operador, já têm IVA. É o preço de quem carrega com cartão ou app de comercializador; o pagamento direto no posto tem preço próprio.</li>
+   <li>As cores comparam só os postos visíveis: o terço mais barato a verde, o intermédio a amarelo, o mais caro a vermelho.</li>
+   <li>IVA: o ficheiro oficial não diz se os preços o incluem. A comparação com os preços que a IONITY e o Continente publicam com IVA indica que vêm sem IVA, por isso a ferramenta soma-o: 23% no Continente, 22% na Madeira e 16% nos Açores. <strong>A confirmar com a MOBI.E.</strong> O preço do comercializador escreve-se com IVA, como aparece na app ou no tarifário do cartão.</li>
+  </ul>
+ </div>
+</section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const FICHA=['Tipo 2','CCS','CHAdeMO','Industrial','Outra'];
+const EST=['Disponível','A carregar','Avariada','Sem informação','Bloqueada'];
+const G='#02B169',Y='#F2B233',R='#E0365F',RING='#8b98ad';
+const C={en:'#02B169',tm:'#4aa8ff',se:'#b18cff',ce:'#F2B233',iva:'#8b98ad'};
+const eur=v=>v.toLocaleString('pt-PT',{style:'currency',currency:'EUR'});
+const eur0=v=>v.toLocaleString('pt-PT',{style:'currency',currency:'EUR',minimumFractionDigits:v<100?2:0,maximumFractionDigits:2});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nice=s=>/^[A-Z0-9 \-]+$/.test(s)&&s.length>4?s.toLowerCase().replace(/(^|[ \-])\S/g,m=>m.toUpperCase()):s;
+let KP=[],ME=null,D,COAST=[],tipo='all',sel=null,hov=null,view={x:-8.0,y:39.55,s:130},vis=[],cmp=[],q1=0,q2=0;
+const cv=$('#map'),ctx=cv.getContext('2d'),box=$('#box');
+
+function params(){return{E:+$('#e').value||30,ac:+$('#ac').value||11,dc:+$('#dc').value||150,ceme:lerCeme(),cs:$('#cem').options.length?cemSel():null}}
+const TAR_MT=0.0812; // tarifas de acesso às redes 2026, média tensão fora de vazio (valor publicado pela EVIO), para quem as cobra à parte
+// tarifários verificados a 20/12/2026 nas páginas oficiais de cada comercializador; k e s SEM IVA
+const CEMES=[
+ {n:'Goldenergy (não cliente de eletricidade)',k:0.2778,s:0.1088,f:'Goldenergy, Energia Base: 0,3417 €/kWh com IVA, já com as tarifas de acesso às redes, mais a ativação da Mobi.E.'},
+ {n:'Goldenergy (cliente de eletricidade)',k:0.2222,s:0.1088,f:'Goldenergy, Energia Base para clientes de eletricidade: 0,2733 €/kWh com IVA, mais a ativação da Mobi.E.'},
+ {n:'EVIO',k:0.169+TAR_MT,s:0.15,f:'EVIO: 0,169 €/kWh sem IVA e 0,15 € por carregamento, mais as tarifas de acesso às redes (contamos 0,0812 €/kWh).'},
+ {n:'Iberdrola (não cliente)',k:0.2486,s:0.1088,f:'Iberdrola, Cartão de Mobilidade Elétrica: 0,3058 €/kWh com IVA, já com as tarifas de acesso às redes, mais a tarifa da Mobi.E.'},
+ {n:'Iberdrola (cliente de eletricidade)',k:0.1989,s:0.1088,f:'Iberdrola, com o desconto de 20% para clientes de eletricidade: 0,2446 €/kWh com IVA, mais a tarifa da Mobi.E.'},
+ {n:'miio (sem subscrição)',k:0.27+TAR_MT,s:0.1088,f:'miio: 0,27 €/kWh sem IVA, mais as tarifas de acesso às redes (contamos 0,0812 €/kWh) e a ativação da Mobi.E.'},
+ {n:'miio one (com subscrição)',k:0.20+TAR_MT,s:0.1088,opDesc:{re:/power\s*dot/i,x:0.55,ate:'2026-12-31'},f:'miio one: 0,20 €/kWh sem IVA, mais as tarifas de acesso às redes e a ativação da Mobi.E. Nos postos Powerdot, o preço do posto tem 45% de desconto até 31/12/2026. A subscrição (4,99 €/mês) não entra na conta.'},
+ {n:'MyEnable (Enable Mobility)',ate:'2026-12-31',k:0.12+TAR_MT,s:0.1088,f:'MyEnable: 0,12 €/kWh sem IVA até 31/12/2026, mais as tarifas de acesso às redes (contamos 0,0812 €/kWh) e a tarifa da Mobi.E.'},
+ {n:'Repsol',k:0.2868,s:0.1088,f:'Repsol, pessoas singulares: 0,3528 €/kWh com IVA, energia e redes incluídas, mais 0,1088 € de ativação (sem IVA).'},
+ {n:'Via Verde Electric',k:0.148+TAR_MT,s:0.1088,f:'Via Verde Electric: 0,148 €/kWh sem IVA, mais as tarifas de acesso às redes (contamos 0,0812 €/kWh) e a tarifa da Mobi.E. A mensalidade não entra na conta.'},
+ {n:'myAtlante (Atlante)',tudo:0.55,k:0.12+TAR_MT,s:0.1088,f:'myAtlante: nos postos rápidos de 50 kW ou mais, preço único de 0,55 €/kWh com tudo incluído (posto, taxas e IVA). Nos postos lentos, 0,12 €/kWh sem IVA mais as restantes parcelas.'},
+ {n:'myAtlante com AtlanteGo',tudo:0.49,k:0.10+TAR_MT,s:0.1088,f:'myAtlante com AtlanteGo: 0,49 €/kWh tudo incluído nos postos rápidos de 50 kW ou mais; nos lentos, 0,10 €/kWh sem IVA mais as restantes parcelas. A subscrição não entra na conta.'},
+ {n:'Outro: escreve o teu',k:null,s:null,f:'Escreve o preço por kWh do teu cartão, com IVA, como aparece na app ou no tarifário. Somamos a ativação da Mobi.E (0,1088 €).'}
+].filter(c=>!c.ate||new Date()<=new Date(c.ate+'T23:59:59'));
+const cemSel=()=>CEMES[+$('#cem').value]||CEMES[CEMES.length-1];
+const f4=v=>(Math.round(v*10000)/10000).toFixed(4).replace('.',',');
+function lerCeme(){let t=$('#ceme').value.trim().replace(/€|\s/g,'').replace(',','.');if(t==='')return null;let v=parseFloat(t);if(!isFinite(v)||v<0)return null;if(v>=1.5)v=v/100;return v/1.23} // o leitor escreve o preço com IVA; as contas usam-no sem IVA e aplicam o IVA da região do posto
+function cls(t){const[k,m,s,o,h]=t;if(!h||(k===0&&m===0&&s===0))return 'sem';return 'opc'}
+function match(f,kw){if(tipo==='all')return true;if(tipo==='ac')return f===0||f===3;if(tipo==='dc')return f===1;return f===1&&kw>=150&&kw<=1000}
+function ivaDe(p){return !p?0.23:p[1]<-24?0.16:p[0]<33.6?0.22:0.23}
+function calc(f,kw,ti,P,p){
+ const t=D.tar[ti],c=cls(t);if(c==='sem')return{c};
+ const okw=kw>0&&kw<=1000?kw:(f===1||f===2?50:22);
+ const pw=(f===1||f===2)?Math.min(okw,P.dc)*0.75:Math.min(okw,P.ac);
+ const min=P.E/pw*60,cs=P.cs;
+ if(cs&&cs.tudo&&(f===1||f===2)&&okw>=50){const tx=ivaDe(p),T=cs.tudo*P.E;return{c,min,en:0,tm:0,se:0,ce:T/(1+tx),iva:T-T/(1+tx),tx,o:0,tot:T,ok:true,tudo:1}} // preço único tudo incluído (myAtlante)
+ const od=cs&&cs.opDesc,fx=od&&new Date()<=new Date(od.ate+'T23:59:59')&&od.re.test(D.ops[p[2]]||'')?od.x:1; // desconto no preço do posto (miio one na Powerdot)
+ const en=t[0]*P.E*fx,tm=t[1]*min*fx,se=t[2]*fx;
+ const ce=(P.ceme!=null?P.ceme*P.E+(cs&&cs.s!=null?cs.s:0.1088):0)+0.001*P.E;
+ const tx=ivaDe(p),iva=(en+tm+se+ce)*tx;
+ return{c,min,en,tm,se,ce,iva,tx,o:t[3],tot:en+tm+se+ce+iva,ok:c==='tudo'||P.ceme!=null};
+}
+function best(p,P){let b=null;for(const[f,kw,ti]of p[5]){if(!match(f,kw))continue;const r=calc(f,kw,ti,P,p);if(r.c==='sem')continue;if(!b||(r.ok&&!b.ok)||(r.ok===b.ok&&r.tot<b.tot))b=r}return b}
+
+/* sprites luminosos */
+const spr={};
+function sprite(col,r){const k=col+r;if(spr[k])return spr[k];const d=devicePixelRatio||1,S=Math.ceil(r*5*d),c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d'),m=S/2;
+ const g=x.createRadialGradient(m,m,0,m,m,m);g.addColorStop(0,col);g.addColorStop(.17,col);g.addColorStop(.24,col+'66');g.addColorStop(.5,col+'1c');g.addColorStop(1,col+'00');x.fillStyle=g;x.fillRect(0,0,S,S);return spr[k]=c}
+
+function size(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;ctx.setTransform(d,0,0,d,0,0);
+ const hc=$('#hist'),hr=hc.getBoundingClientRect();hc.width=hr.width*d;hc.height=hr.height*d;hc.getContext('2d').setTransform(d,0,0,d,0,0);req()}
+const K=()=>Math.cos(view.y*Math.PI/180);
+function px(lng,lat){return[cv.clientWidth/2+(lng-view.x)*K()*view.s,cv.clientHeight/2-(lat-view.y)*view.s]}
+let raf=0;function req(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw();if(D)guardaVista()})}
+function draw(){
+ if(!D)return;const w=cv.clientWidth,h=cv.clientHeight,P=params();
+ const bg=ctx.createRadialGradient(w*.55,h*.45,0,w*.55,h*.45,Math.max(w,h));bg.addColorStop(0,'#0e1830');bg.addColorStop(1,'#050a15');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+ for(const[pt,a]of COAST){ctx.beginPath();for(let i=0;i<a.length;i+=2){const[x,y]=px(a[i],a[i+1]);i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.closePath();ctx.fillStyle=pt?'#121d36':'#0c1426';ctx.fill();ctx.strokeStyle=pt?'#2b3c62':'#1a2540';ctx.lineWidth=1;ctx.stroke()}
+ vis=[];for(const p of D.p){const[x,y]=px(p[1],p[0]);if(x<-20||y<-20||x>w+20||y>h+20)continue;const b=best(p,P);if(!b)continue;vis.push({p,x,y,b})}
+ cmp=vis.filter(v=>v.b.ok).map(v=>v.b.tot).sort((a,b)=>a-b);
+ q1=cmp[Math.floor(cmp.length/3)];q2=cmp[Math.floor(cmp.length*2/3)];
+ for(const v of vis)v.col=!v.b.ok?null:cmp.length<3?RING:v.b.tot<=q1?G:v.b.tot<=q2?Y:R;
+ const close=view.s>6000,r=view.s>2500?7:view.s>700?5:view.s>300?4:2.8;
+ for(const v of vis){if(!v.col)continue;const s=sprite(v.col,r),z=r*5;ctx.drawImage(s,v.x-z/2,v.y-z/2,z,z)}
+ for(const v of vis){if(v.col){if(close){ctx.beginPath();ctx.arc(v.x,v.y,r,0,7);ctx.fillStyle=v.col;ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke()}}else{ctx.beginPath();ctx.arc(v.x,v.y,close?r*.8:1.6,0,7);ctx.strokeStyle=RING+(close?'cc':'44');ctx.lineWidth=1;ctx.stroke()}}
+ if(view.s>350){ctx.font='800 13px Montserrat,Inter,sans-serif';ctx.textAlign='center';const placed=[];
+  const hx=v=>{const c=Math.round(v.p[0]*1e5)^Math.round(v.p[1]*1e5);return(c*2654435761>>>0)%9973};
+  for(const v of vis.filter(v=>v.b.ok).sort((p,q)=>(sel===p.p?-1:sel===q.p?1:hx(p)-hx(q)))){const t=eur(v.b.tot),tw=ctx.measureText(t).width+14,bh=22,bx=v.x-tw/2,by=v.y-r-bh-7;
+   if(placed.some(p=>bx<p[0]+p[2]+3&&bx+tw+3>p[0]&&by<p[1]+bh+3&&by+bh+3>p[1]))continue;placed.push([bx,by,tw]);
+   ctx.fillStyle=v.col;ctx.beginPath();ctx.moveTo(v.x-5,by+bh-1);ctx.lineTo(v.x,by+bh+5);ctx.lineTo(v.x+5,by+bh-1);ctx.fill();
+   rr(bx,by,tw,bh,6);ctx.fill();ctx.strokeStyle='#ffffff55';ctx.lineWidth=1;ctx.stroke();
+   ctx.fillStyle=v.col===R?'#fff':v.col===Y?'#3a2500':'#032514';ctx.fillText(t,v.x,by+15.5)}}
+ if(ME){const[x,y]=px(ME[1],ME[0]);ctx.beginPath();ctx.arc(x,y,18,0,7);ctx.fillStyle='#4aa8ff33';ctx.fill();ctx.beginPath();ctx.arc(x,y,7,0,7);ctx.fillStyle='#4aa8ff';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.stroke()}
+ for(const s of [sel,hov&&hov.p]){if(!s)continue;const[x,y]=px(s[1],s[0]);ctx.beginPath();ctx.arc(x,y,r+7,0,7);ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.stroke()}
+ if(trip.length&&PI!==undefined){trip.forEach((c,i)=>{const p=byCode(c);if(!p)return;const[x,y]=px(p[1],p[0]);ctx.beginPath();ctx.arc(x,y,11,0,7);ctx.fillStyle='#fff';ctx.fill();ctx.fillStyle='#0F172A';ctx.font='800 12px Montserrat,Inter';ctx.textAlign='center';ctx.fillText(i+1,x,y+4)})}
+ summary(P);
+}
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h)}
+
+let lt;function summary(P){clearTimeout(lt);lt=setTimeout(()=>{
+ const n=cmp.length,a=cmp[0],b=cmp[n-1],m=cmp[Math.floor(n/2)];
+ $('#k1').textContent=n?eur(a):'–';$('#k2').textContent=n?eur(m):'–';$('#k3').textContent=n?eur(b):'–';$('#k4').textContent=n.toLocaleString('pt-PT');
+ const S=vis.filter(v=>v.b.ok).sort((x,y)=>x.b.tot-y.b.tot);KP=[S[0],S[Math.floor(S.length/2)],S[S.length-1]];
+ KP.forEach((v,i)=>{const bt=$('#b'+(i+1));bt.disabled=!v;$('#s'+(i+1)).textContent=v?'Ver: '+nice(D.ops[v.p[2]])+', '+D.mun[v.p[3]]:'';bt.setAttribute('aria-label',v?['Ver o posto mais barato','Ver um posto com o preço mediano','Ver o posto mais caro'][i]:'')});
+ $('#kn').textContent=P.cs&&P.cs.tudo?'Com a '+P.cs.n+', as tomadas rápidas de 50 kW ou mais custam '+P.cs.tudo.toLocaleString('pt-PT')+' €/kWh, com tudo incluído. Nas lentas, estes valores incluem a energia do cartão a '+(P.ceme*1.23).toLocaleString('pt-PT',{maximumFractionDigits:4})+' €/kWh, com IVA.':P.ceme==null?'Estes valores comparam só as tomadas que parecem ter preço tudo incluído. As que cobram só a tarifa do operador ficam de fora até indicares, no painel do mapa, quanto o teu comercializador cobra por kWh.':'Estes valores já incluem a energia do teu comercializador a '+(P.ceme*1.23).toLocaleString('pt-PT',{maximumFractionDigits:4})+' €/kWh, com IVA, nas tomadas que cobram só a tarifa do operador. As de preço tudo incluído ficam como estão.';
+ $('#head').innerHTML=n>=2?`Na zona que estás a ver, a mesma carga de ${P.E} kWh vai de <em>${esc(eur(a))}</em> a <em>${esc(eur(b))}</em>.`:'Nesta zona não há postos com preço comparável. Afasta o mapa ou indica o preço do teu comercializador.';
+ hist(P);
+ const L=vis.filter(v=>v.b.ok).sort((x,y)=>x.b.tot-y.b.tot).slice(0,6);
+ $('#list').innerHTML=L.map((v,i)=>`<li><button data-i="${i}"><span class="n" style="background:${v.col}">${i+1}</span><span><b>${esc(nice(D.ops[v.p[2]]))}</b><small>${esc(D.mun[v.p[3]])} · ${esc(v.p[4])}</small></span><span class="p num" style="background:${v.col}">${eur(v.b.tot)}</span></button></li>`).join('')||'<li class="hint">Sem postos comparáveis à vista.</li>';
+ $('#list').onclick=e=>{const t=e.target.closest('button');if(t){pick(L[+t.dataset.i].p,true);box.scrollIntoView({behavior:'smooth'})}};
+},50)}
+
+function hist(P){
+ const hc=$('#hist'),x=hc.getContext('2d'),w=hc.clientWidth,h=hc.clientHeight;x.clearRect(0,0,w,h);if(cmp.length<3)return;
+ const lo=cmp[0],hi=cmp[Math.min(cmp.length-1,Math.floor(cmp.length*.98))],N=Math.max(12,Math.min(40,Math.floor(w/16))),st=(hi-lo)/N||1,bins=Array(N).fill(0);
+ for(const v of cmp)bins[Math.min(N-1,Math.floor((v-lo)/st))]++;
+ const mx=Math.max(...bins),bw=w/N,ink=getComputedStyle(document.body).color;
+ for(let i=0;i<N;i++){const c=lo+st*(i+.5),bh=(h-26)*bins[i]/mx;x.fillStyle=c<=q1?G:c<=q2?Y:R;x.beginPath();(x.roundRect?x.roundRect(i*bw+1.5,h-22-bh,bw-3,bh,[4,4,0,0]):x.rect(i*bw+1.5,h-22-bh,bw-3,bh));x.fill()}
+ x.fillStyle=ink;x.globalAlpha=.7;x.font='12px Inter';x.textAlign='left';x.fillText(eur(lo),0,h-5);x.textAlign='right';x.fillText(eur(hi)+(hi<cmp[cmp.length-1]?' +':''),w,h-5);x.globalAlpha=1;
+ $('#hh').textContent=`${cmp.length.toLocaleString('pt-PT')} postos visíveis com preço comparável, sessão de ${P.E} kWh. Cada barra junta os postos com custo parecido.`;
+}
+
+function pick(p,center){sel=p;if(center){view.x=p[1];view.y=p[0];if(view.s<7000)view.s=7000}detail();req()}
+function tc(r){if(!r.ok||cmp.length<3)return '';return r.tot<=q1?'background:'+G+';color:#032514':r.tot<=q2?'background:'+Y+';color:#3a2500':'background:'+R+';color:#fff'}
+// morada aproximada de cada posto (moradas.json): os ficheiros da MOBI.E não a trazem, por isso vem do OpenStreetMap, calculada a partir das coordenadas
+const MOR={};
+function detail(){
+ if(!sel){$('#det').innerHTML='<div class="empty">Toca num ponto do mapa ou num posto da lista para veres a conta, tomada a tomada.</div>';return}
+ const P=params(),p=sel;
+ const rows=p[5].map(([f,kw,ti,st])=>{const r=calc(f,kw,ti,P,p),t=D.tar[ti],kws=kw>0&&kw<=1000?kw.toLocaleString('pt-PT')+' kW':'potência ?',stt=`<span class="tag${st===2?' bad':''}">${EST[st]}</span>`;
+  if(r.c==='sem')return`<div class="tom"><div class="hd"><span>${FICHA[f]} · ${kws}</span><span class="tot">—</span></div><span class="tag">Sem preço comunicado</span>${stt}</div>`;
+  const k0=1+ivaDe(p),tar=([t[0]?(t[0]*k0).toFixed(2)+' €/kWh':'',t[1]?(t[1]*k0).toFixed(3)+' €/min':'',t[2]?(t[2]*k0).toFixed(2)+' €/sessão':''].filter(Boolean).join(' + ').replace(/\./g,',')||'0,00 €')+' com IVA';
+  const k1=1+r.tx,parts=[['en',r.en*k1,`Energia, ${P.E} kWh`],['tm',r.tm*k1,`Tempo, cerca de ${Math.round(r.min)} min`],['se',r.se*k1,'Sessão'],['ce',r.ce*k1,r.tudo?'Preço único do cartão, tudo incluído':'O teu comercializador']].filter(q=>q[1]>0); // cada parcela já com IVA
+  const T=parts.reduce((a,q)=>a+q[1],0)||1;
+  return`<div class="tom"><div class="hd"><span>${FICHA[f]} · ${kws}</span><span class="tot num" style="${tc(r)}">${eur(r.tot)}${r.ok?'':'*'}</span></div>
+  <div class="stk">${parts.map(q=>`<i style="width:${q[1]/T*100}%;background:${C[q[0]]}"></i>`).join('')}</div>
+  <div class="lg num">${parts.map(q=>`<span><i style="background:${C[q[0]]}"></i>${q[2]}: ${eur(q[1])}</span>`).join('')}<span>Valores com IVA de ${Math.round(r.tx*100)}%</span></div>
+  <span class="tag">${tar}</span>${stt}${r.tudo?'<span class="tag">Preço único do cartão</span>':r.c==='opc'?'<span class="tag">Preço do posto + o teu cartão</span>':''}${r.o?'<span class="tag w">Outra componente não somada</span>':''}</div>`}).join('');
+ $('#det').innerHTML=`<div class="det"><button class="x" aria-label="Fechar">×</button><h3>${esc(nice(D.ops[p[2]]))}</h3>${MOR[p[4]]?'<p class="mor">'+esc(MOR[p[4]])+'<small>morada aproximada · © contribuidores do OpenStreetMap</small></p>':''}<p class="sub">${esc(D.mun[p[3]])} · posto ${esc(p[4])}</p><div class="nav"><button class="btn pri" id="add">${trip.includes(p[4])?'✓ Na tua viagem':'+ Juntar à viagem'}</button><a class="btn" target="_blank" rel="noopener" href="${gm([p])}">Google Maps</a><a class="btn" target="_blank" rel="noopener" href="https://waze.com/ul?ll=${p[0]},${p[1]}&amp;navigate=yes">Waze</a><a class="btn" target="_blank" rel="noopener" href="https://maps.apple.com/?daddr=${p[0]},${p[1]}">Apple Mapas</a></div>${rows}${p[5].some(t=>cls(D.tar[t[2]])==='opc')&&P.ceme==null?'<p class="sub" style="margin-top:12px">* Falta somar a energia do teu comercializador: indica o preço por kWh do teu tarifário no painel do mapa.</p>':''}</div>`;
+ $('#det .x').onclick=()=>{sel=null;detail();req()};
+ $('#add').onclick=()=>{const c=p[4];if(trip.includes(c))trip=trip.filter(x=>x!==c);else if(trip.length<10)trip.push(c);else msg('A viagem já tem 10 paragens, o máximo que o Google Maps aceita numa ligação.');tripUI();detail()};
+}
+
+function ops(){
+ const P=params(),M={},dc=tipo==='dc'||tipo==='hpc';
+ for(const p of D.p)for(const[f,kw,ti]of p[5]){const o=D.ops[p[2]],m=M[o]||(M[o]={n:0,v:[],tudo:0,opc:0});m.n++;if(!match(f,kw))continue;if(tipo==='all'&&!(f===0||f===3))continue;const r=calc(f,kw,ti,P,p);if(r.c==='sem')continue;m[r.c]++;if(r.ok)m.v.push(r.tot)}
+ const q=(a,x)=>a[Math.min(a.length-1,Math.floor(a.length*x))];
+ const L=Object.entries(M).filter(([,m])=>m.n>=150).map(([o,m])=>{m.v.sort((a,b)=>a-b);return[o,m]}).sort((a,b)=>(a[1].v.length?q(a[1].v,.5):1e9)-(b[1].v.length?q(b[1].v,.5):1e9));
+ const mx=Math.max(1,...L.filter(x=>x[1].v.length).map(([,m])=>q(m.v,.9)))*1.05;
+ $('#opr').innerHTML=L.map(([o,m])=>{const how=m.tudo&&m.opc?'tarifas mistas':m.opc?'preço do posto + cartão':'tudo incluído';
+  if(!m.v.length)return`<div class="rng na"><div class="nm">${esc(nice(o))}<small>${m.n.toLocaleString('pt-PT')} tomadas · ${how}</small></div><div class="tr"></div><div class="v">${P.ceme==null&&m.opc?'indica o comercializador':'sem dados'}</div></div>`;
+  const a=q(m.v,.1),md=q(m.v,.5),b=q(m.v,.9),col=md<=mx/3?G:md<=mx*2/3?Y:R;
+  return`<div class="rng"><div class="nm">${esc(nice(o))}<small>${m.n.toLocaleString('pt-PT')} tomadas · ${how}</small></div><div class="tr"><span class="bx" style="left:${a/mx*100}%;width:${Math.max(.6,(b-a)/mx*100)}%;background:${col}"></span><span class="md" style="left:${md/mx*100}%;background:${col}"></span></div><div class="v num">${eur(md)}</div></div>`}).join('');
+ $('#axl').innerHTML=`<span>0 €</span><span>${eur(mx/2)}</span><span>${eur(mx)}</span>`;
+ $('#oh').textContent=`A mesma carga de ${P.E} kWh, operador a operador`;
+ $('#opsd').textContent=`${dc?'Tomadas DC (CCS)':'Tomadas AC (Tipo 2)'} de todo o país, operadores com pelo menos 150 tomadas. O ponto é a mediana; a barra vai do décimo ao nonagésimo percentil. ${P.ceme==null?'Sem o preço do teu comercializador, só entram tomadas com preço tudo incluído.':'Ao preço de cada posto está somada a energia do teu cartão, com IVA.'}`;
+}
+
+function tipAt(e){if(e.pointerType!=='mouse'){$('#tip').style.display='none';return}let b=null,bd=150;for(const v of vis){const d=(v.x-e.offsetX)**2+(v.y-e.offsetY)**2;if(d<bd){bd=d;b=v}}
+ const t=$('#tip');if((hov&&hov.p)!==(b&&b.p)){hov=b;req()}if(!b){t.style.display='none';return}
+ t.style.display='block';t.style.left=b.x+'px';t.style.top=b.y+'px';t.innerHTML=`<b>${b.b.ok?esc(eur(b.b.tot)):'falta o comercializador'}</b><br>${esc(nice(D.ops[b.p[2]]))} · ${esc(D.mun[b.p[3]])}`}
+
+let trip=[];try{trip=JSON.parse(localStorage.getItem('evmag-viagem')||'[]')}catch(_){}
+let PI=null;const byCode=c=>{if(!PI){PI=new Map();for(const p of D.p)PI.set(p[4],p)}return PI.get(c)};
+function gm(ps){const ll=p=>p[0]+','+p[1],d=ps[ps.length-1],w=ps.slice(0,-1).map(ll).join('|');
+ return 'https://www.google.com/maps/dir/?api=1&amp;travelmode=driving&amp;destination='+ll(d)+(w?'&amp;waypoints='+encodeURIComponent(w):'')}
+function tripUI(){
+ try{localStorage.setItem('evmag-viagem',JSON.stringify(trip))}catch(_){}
+ const el=$('#trip'),ps=trip.map(byCode).filter(Boolean);
+ if(!ps.length){el.style.display='none';req();return}
+ const P=params();let tot=0,miss=0;const it=ps.map((p,i)=>{const b=best(p,P);if(b&&b.ok)tot+=b.tot;else miss++;return`<li><span><b style="display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#fff;color:#0F172A;font:800 12px Montserrat;margin-right:8px">${i+1}</b>${esc(nice(D.ops[p[2]]))}, ${esc(D.mun[p[3]])}<br><small style="color:#9fb0c8">${b&&b.ok?esc(eur(b.tot)):'preço por completar'}</small></span><button data-c="${esc(p[4])}" aria-label="Tirar da viagem">×</button></li>`}).join('');
+ el.innerHTML=`<h4><span>A tua viagem</span><span class="num">${esc(eur(tot))}${miss?' +':''}</span></h4><ol>${it}</ol><div class="row"><a class="btn pri" target="_blank" rel="noopener" href="${gm(ps)}">Abrir no Google Maps</a><button class="btn" id="cp">Copiar ligação</button><button class="btn" id="cl">Limpar</button></div><p style="font-size:12px;color:#9fb0c8;margin:8px 0 0">O Google Maps parte de onde estás e passa pelas paragens por esta ordem. ${ps.length} de 10 paragens.</p>`;
+ el.style.display='block';
+ el.querySelectorAll('li button').forEach(b=>b.onclick=()=>{trip=trip.filter(x=>x!==b.dataset.c);tripUI();detail()});
+ $('#cl').onclick=()=>{trip=[];tripUI();detail()};
+ $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(gm(ps).replace(/&amp;/g,'&'));msg('Ligação copiada. Cola-a numa mensagem ou abre-a no telemóvel.')}catch(_){msg('Não foi possível copiar. Usa o botão Abrir no Google Maps.')}};
+ req();
+}
+function msg(t){const m=$('#msg');m.textContent=t;m.style.display=t?'block':'none';clearTimeout(msg.t);if(t)msg.t=setTimeout(()=>m.style.display='none',7000)}
+function perto(lat,lng){ME=[lat,lng];view.x=lng;view.y=lat;view.s=cv.clientHeight/0.28;if(innerWidth>900)view.x-=cv.clientWidth*0.15/(K()*view.s);req()}
+function onde(pedido){
+ if(!navigator.geolocation){if(pedido)msg('Este browser não dá a localização. Escreve o teu concelho no painel.');return}
+ if(pedido)msg('A procurar onde estás…');
+ try{navigator.geolocation.getCurrentPosition(p=>{msg('');perto(p.coords.latitude,p.coords.longitude)},
+  ()=>{if(pedido)msg('Não foi possível saber onde estás: a localização está desligada ou não foi autorizada. Escreve o teu concelho no painel.')},
+  {enableHighAccuracy:false,timeout:8000,maximumAge:600000})}catch(_){if(pedido)msg('Não foi possível saber onde estás. Escreve o teu concelho no painel.')}
+}
+$('#loc').onclick=()=>onde(true);
+let vt;function guardaVista(){clearTimeout(vt);vt=setTimeout(()=>{try{localStorage.setItem('evmag-precos-vista',JSON.stringify(view))}catch(_){}},400)}
+[1,2,3].forEach(i=>$('#b'+i).onclick=()=>{const v=KP[i-1];if(!v)return;pick(v.p,true);box.scrollIntoView({behavior:'smooth'})});
+const REG={pt:[-8.0,39.6,5.3],ma:[-16.9,32.72,0.45],az:[-28.0,38.5,4.2]};
+function go(k){const r=REG[k],w=cv.clientWidth,h=cv.clientHeight;view={x:r[0],y:r[1],s:h/r[2]};if(w>900)view.x-=w*0.15/(K()*view.s)}
+document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{go(b.dataset.r);req()});
+function zoomAt(ox,oy,f){const w=cv.clientWidth,h=cv.clientHeight;const lx=view.x+(ox-w/2)/(K()*view.s),ly=view.y-(oy-h/2)/view.s;view.s*=f;view.x=lx-(ox-w/2)/(K()*view.s);view.y=ly+(oy-h/2)/view.s;req()}
+const mid=()=>[cv.clientWidth/2+(innerWidth>900?cv.clientWidth*0.15:0),cv.clientHeight/2];
+$('#zi').onclick=()=>zoomAt(...mid(),1.6);$('#zo').onclick=()=>zoomAt(...mid(),1/1.6);
+$('#tipo').onclick=e=>{const b=e.target.closest('button');if(!b)return;tipo=b.dataset.t;document.querySelectorAll('#tipo button').forEach(x=>x.setAttribute('aria-pressed',x===b));upd()};
+let ot;function upd(){$('#ev').textContent=$('#e').value+' kWh';req();detail();clearTimeout(ot);ot=setTimeout(ops,120);try{localStorage.setItem('evmag-precos-iva',JSON.stringify({e:$('#e').value,ac:$('#ac').value,dc:$('#dc').value,ceme:$('#ceme').value,cem:cemSel().n,tipo}))}catch(_){}}
+['#e','#ac','#dc','#ceme'].forEach(s=>$(s).addEventListener('input',()=>{if(s==='#ceme'){$('#cem').value=String(CEMES.length-1);$('#cemn').textContent=CEMES[CEMES.length-1].f}upd();tripUI()}));
+function aplicarCem(){const c=cemSel();if(c.k!=null)$('#ceme').value=f4(c.k*1.23);$('#cemn').textContent=c.f}
+$('#cem').addEventListener('change',()=>{aplicarCem();if(cemSel().k==null){$('#ceme').value='';$('#ceme').focus()}upd();tripUI()});
+$('#q').addEventListener('change',()=>{const i=D.mun.indexOf($('#q').value);if(i<0)return;const ps=D.p.filter(p=>p[3]===i);if(!ps.length)return;
+ let a=90,b=-90,c=180,d=-180;for(const p of ps){a=Math.min(a,p[0]);b=Math.max(b,p[0]);c=Math.min(c,p[1]);d=Math.max(d,p[1])}
+ view.x=(c+d)/2;view.y=(a+b)/2;view.s=Math.min(cv.clientHeight/Math.max(b-a,0.02),cv.clientWidth/Math.max((d-c)*K(),0.02))*0.7;req()});
+
+const pts=new Map();let drag=null,moved=0,pinch=null;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.offsetX,e.offsetY]);moved=0;if(pts.size===2){const[a,b]=[...pts.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),s:view.s}}else drag=[e.offsetX,e.offsetY]});
+cv.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId)){tipAt(e);return}pts.set(e.pointerId,[e.offsetX,e.offsetY]);
+ if(pinch&&pts.size===2){const[a,b]=[...pts.values()];view.s=pinch.s*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d;moved=99;req();return}
+ if(!drag)return;const dx=e.offsetX-drag[0],dy=e.offsetY-drag[1];moved+=Math.abs(dx)+Math.abs(dy);view.x-=dx/(K()*view.s);view.y+=dy/view.s;drag=[e.offsetX,e.offsetY];$('#tip').style.display='none';req()});
+const up=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=null;if(e.type==='pointerup'&&moved<5&&drag){let b=null,bd=250;for(const v of vis){const d=(v.x-e.offsetX)**2+(v.y-e.offsetY)**2;if(d<bd){bd=d;b=v}}if(b){pick(b.p,false);if(innerWidth<900)$('#det').scrollIntoView({behavior:'smooth'})}}drag=null};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('pointerleave',()=>{$('#tip').style.display='none';if(hov){hov=null;req()}});
+cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.offsetX,e.offsetY,e.deltaY<0?1.25:0.8)},{passive:false});
+const ro=new ResizeObserver(size);ro.observe(box);
+const tro=new MutationObserver(()=>hist(params()));tro.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+$('#cem').innerHTML=CEMES.map((c,i)=>`<option value="${i}">${esc(c.n)}</option>`).join('');$('#cem').value=String(Math.max(0,CEMES.findIndex(c=>c.n==='Repsol')));
+try{let s=JSON.parse(localStorage.getItem('evmag-precos-iva')||'null');if(!s){s=JSON.parse(localStorage.getItem('evmag-precos')||'null');if(s&&s.ceme){const v=parseFloat(String(s.ceme).replace(',','.'));if(isFinite(v))s.ceme=(Math.round(v*1.23*10000)/10000).toString().replace('.',',')}}if(s){$('#e').value=s.e;$('#ac').value=s.ac;$('#dc').value=s.dc;$('#ceme').value=s.ceme;{const ci=CEMES.findIndex(c=>c.n===s.cem);$('#cem').value=String(ci>=0?ci:(s.ceme==='0,3528'?CEMES.findIndex(c=>c.n==='Repsol'):CEMES.length-1))}tipo=s.tipo||'all';document.querySelectorAll('#tipo button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.t===tipo));$('#ev').textContent=$('#e').value+' kWh'}}catch(_){}
+aplicarCem();
+
+(async()=>{
+ const res=await fetch('precos.json?v='+Math.floor(Date.now()/600000)),rd=res.body.getReader();let got=0,ch=[];
+ for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;$('#load').textContent=`A carregar os preços… ${Math.round(got/1024)} KB`}
+ D=JSON.parse(new TextDecoder().decode(await new Blob(ch).arrayBuffer()));
+ try{COAST=await (await fetch('costa.json')).json()}catch(_){}
+ try{Object.assign(MOR,await (await fetch('moradas.json?v='+Math.floor(Date.now()/86400000))).json())}catch(_){}
+ $('#load').remove();
+ const dt=s=>new Date(s).toLocaleString('pt-PT',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
+ $('#m1').textContent=dt(D.pub);$('#m2').textContent=dt(D.nap);
+ $('#mlist').innerHTML=[...D.mun].filter(Boolean).sort((a,b)=>a.localeCompare(b,'pt')).map(m=>`<option value="${esc(m)}">`).join('');
+ size();
+ let v0=null;try{v0=JSON.parse(localStorage.getItem('evmag-precos-vista')||'null')}catch(_){}
+ if(v0&&v0.s)view=v0;else go('pt');
+ ops();tripUI();onde(false);
+})();
+}
+</script>
+<script>
+// dentro do evmag.pt a ferramenta corre num iframe: diz à página qual é a sua altura, para o iframe não ter barra de deslocamento
+(function(){if(window.parent===window)return;var ult=0;function av(){var h=document.documentElement.scrollHeight;if(Math.abs(h-ult)>2){ult=h;parent.postMessage({evmagMapaAltura:h},'*')}}
+new ResizeObserver(av).observe(document.body);setInterval(av,1000);av()})();
+</script>
+</body>
+</html>

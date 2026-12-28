@@ -43,6 +43,11 @@ jobs:
         timeout-minutes: 8
         run: node precos.mjs --estado estado --saida site
 
+      - name: Moradas dos postos (ramo moradas, calculadas à segunda-feira a partir do OpenStreetMap)
+        if: steps.recolha.outputs.publicar != 'false'
+        continue-on-error: true
+        run: curl -sSfL -o site/moradas.json "https://raw.githubusercontent.com/${{ github.repository }}/moradas/moradas.json"
+
       - name: Guardar o histórico (ramo dados, sem acumular versões)
         if: steps.recolha.outputs.publicar != 'false'
         run: |
