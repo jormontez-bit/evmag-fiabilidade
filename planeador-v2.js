@@ -311,14 +311,16 @@
   // melhor tomada DC (CCS) não avariada de um posto, para E kWh
   var PARAR_ATE = 0.5;
   var SO_CONHECIDOS = false; // quando true, ignora tomadas sem informação de estado
+  var OCUP_EUR = 1.5, OCUP_MIN = 15; // custo e tempo a mais com que conta uma tomada ocupada
   function melhorDC(p, E) {
     var b = null;
     p[5].forEach(function (tm) {
-      if (tm[0] !== 1 || tm[3] === 2 || (SO_CONHECIDOS && tm[3] === 3)) return;
+      if (tm[0] !== 1 || tm[3] === 2 || tm[3] === 4 || (SO_CONHECIDOS && tm[3] === 3)) return; // sem avariadas nem bloqueadas
       var kw = tm[1] > 0 && tm[1] <= 1000 ? tm[1] : 50; if (kw < 50) return;
       var r = custo(p, tm, E, pmed(tm)); if (!r) return;
-      r.tm = tm; r.kw = kw;
-      if (!b || (r.ok && !b.ok) || (r.ok === b.ok && r.tot < b.tot)) b = r;
+      r.tm = tm; r.kw = kw; r.oc = tm[3] === 1;
+      // entre tomadas com preço parecido, prefere a que estava livre na última leitura
+      if (!b || (r.ok && !b.ok) || (r.ok === b.ok && r.tot + (r.oc ? OCUP_EUR : 0) < b.tot + (b.oc ? OCUP_EUR : 0))) b = r;
     });
     return b;
   }
@@ -577,6 +579,23 @@
     if (ceme() == null) { invalidar(); return; }
     SEM_DESCER = true; try { planear.apply(null, ultimo); } finally { SEM_DESCER = false; }
   }); });
+  // Portugal continental (contorno simplificado, com margem no mar), Madeira e Açores
+  var PT_POL = [[41.87,-8.95],[42.05,-8.66],[42.16,-8.20],[41.87,-8.18],[41.93,-7.80],[41.95,-7.45],[42.00,-7.00],[41.98,-6.55],[41.68,-6.53],[41.50,-6.18],[41.03,-6.78],[40.73,-6.88],[40.25,-6.93],[39.82,-6.97],[39.40,-7.28],[39.05,-7.03],[38.88,-7.02],[38.70,-7.27],[38.38,-7.30],[38.13,-6.93],[37.95,-7.25],[37.55,-7.43],[37.47,-7.47],[37.17,-7.38],[36.90,-7.90],[36.92,-9.05],[37.90,-8.95],[38.75,-9.60],[39.36,-9.50],[40.64,-8.85],[41.15,-8.80]];
+  function emPT(lat, lng) {
+    if (lat > 32.3 && lat < 33.2 && lng > -17.4 && lng < -16.1) return true; // Madeira e Porto Santo
+    if (lat > 36.8 && lat < 39.9 && lng > -31.5 && lng < -24.8) return true; // Açores
+    var dentro = false;
+    for (var i = 0, j = PT_POL.length - 1; i < PT_POL.length; j = i++) {
+      var a = PT_POL[i], b = PT_POL[j];
+      if ((a[1] > lng) !== (b[1] > lng) && lat < (b[0] - a[0]) * (lng - a[1]) / (b[1] - a[1]) + a[0]) dentro = !dentro;
+    }
+    return dentro;
+  }
+  function foraPT() {
+    var fa = A && !emPT(A.lat, A.lng), fb = B && !emPT(B.lat, B.lng);
+    if (!fa && !fb) return '';
+    return (fa && fb ? 'A partida e o destino ficam' : fa ? 'A partida fica' : 'O destino fica') + ' fora de Portugal. O planeador só conhece os postos da rede MOBI.E, em Portugal: não planeia cargas do outro lado da fronteira e a autonomia à chegada pode não chegar.';
+  }
   function planear(rota, Rk, bat, soc0) {
     // distância acumulada ao longo da linha
     var L0 = rota.linha, cum = [0];
@@ -584,7 +603,7 @@
     var D_ = cum[cum.length - 1] || rota.km;
     if (dcCarro() < 1) {
       var fimSoc = soc0 - D_ / Rk;
-      if (fimSoc >= MIN_SOC) desenhar(rota, [], D_, fimSoc, null, '');
+      if (fimSoc >= MIN_SOC) desenhar(rota, [], D_, fimSoc, null, foraPT());
       else desenhar(rota, [], D_, 0, 'Este carro não tem carregamento rápido CCS e a viagem precisa de pelo menos uma paragem para carregar. O planeador ainda não contempla carregamentos em corrente alternada.');
       return;
     }
@@ -625,9 +644,9 @@
       return cand.sort(function (a, b) { return a.km - b.km; });
     }
 
-    var crit = $('ep-crit').value, opSel = $('ep-op').value;
-    function procurar(cand) {
-      var res, aviso = '';
+    var crit = $('ep-crit').value, crit0 = crit, opSel = $('ep-op').value;
+    function procurar(cand, crit2) {
+      var crit = crit2 || crit0, res, aviso = '';
       // primeiro só com tomadas de estado conhecido; as "sem informação" só entram se não houver alternativa
       SO_CONHECIDOS = true;
       res = otimizar(cand, D_, Rk, bat, soc0, crit, opSel, true);
@@ -651,9 +670,23 @@
       res = x.res; aviso = [tent[t][2], x.aviso].filter(Boolean).join(' ');
     }
     PARAR_ATE = 0.5;
-    CTX = res ? { rota: rota, D_: D_, Rk: Rk, bat: bat, soc0: soc0, cand: cl, aviso: aviso, paragens: res.paragens, manual: 0 } : null;
+    var fora = foraPT(); if (fora) aviso = [fora, aviso].filter(Boolean).join(' ');
+    // 5. o preço da pressa (ou o tempo que se poupa): compara com o outro critério
+    var cmpCrit = '';
+    if (res && res.paragens.length) {
+      var outro = crit === 'rapido' ? 'barato' : 'rapido', alt = null;
+      for (var t2 = 0; t2 < tent.length && !alt; t2++) { PARAR_ATE = tent[t2][1]; alt = procurar(candidatos(tent[t2][0]), outro).res; }
+      PARAR_ATE = 0.5;
+      if (alt) {
+        var dEur = somaP(res.paragens) - somaP(alt.paragens), dMin = Math.round(tempoP(alt.paragens) - tempoP(res.paragens));
+        if (crit === 'rapido' && dEur >= 0.5 && dMin > 0) cmpCrit = 'Com as paragens mais rápidas, pagas mais ' + eur(dEur) + ' do que com as mais baratas e chegas ' + hm(dMin) + ' mais cedo.';
+        else if (crit === 'rapido' && dEur >= 0.5) cmpCrit = 'Com as paragens mais rápidas, pagas mais ' + eur(dEur) + ' do que com as mais baratas, quase sem ganhar tempo.';
+        else if (crit === 'barato' && dMin >= 5) cmpCrit = 'Com as paragens mais rápidas, chegavas ' + hm(dMin) + ' mais cedo e pagavas mais ' + eur(Math.max(0, -dEur)) + '.';
+      }
+    }
+    CTX = res ? { rota: rota, D_: D_, Rk: Rk, bat: bat, soc0: soc0, cand: cl, aviso: aviso, cmpCrit: cmpCrit, paragens: res.paragens, manual: 0 } : null;
     if (CTX) CTX.base = { tot: somaP(res.paragens), min: tempoP(res.paragens), n: res.paragens.length };
-    if (!res) { desenhar(rota, [], D_, 0, 0, 'Não há postos CCS a funcionar com preço conhecido que permitam fazer esta viagem com estes dados. Aumenta a bateria à partida ou revê a autonomia.'); return; }
+    if (!res) { desenhar(rota, [], D_, 0, 0, fora ? fora : 'Não há postos CCS a funcionar com preço conhecido que permitam fazer esta viagem com estes dados. Aumenta a bateria à partida ou revê a autonomia.'); return; }
     desenhar(rota, res.paragens, D_, res.socFim, null, aviso);
   }
 
@@ -739,8 +772,8 @@
     var N = C.length, INF = 1e18;
     var peso = function (r, desvio) {
       if (!r || (soOk && !r.ok)) return INF;
-      if (crit === 'rapido') return r.min + 6 + desvio * 2 / 40 * 60 + r.tot * 0.2; // em empate de tempo, o mais barato
-      return r.tot + 1; // cada paragem conta como 1 € a mais, para não multiplicar paragens
+      if (crit === 'rapido') return r.min + 6 + desvio * 2 / 40 * 60 + r.tot * 0.2 + (r.oc ? OCUP_MIN : 0); // em empate de tempo, o mais barato
+      return r.tot + 1 + (r.oc ? OCUP_EUR : 0); // cada paragem conta como 1 € a mais, para não multiplicar paragens
     };
     var cache = {};
     var carga = function (j, E) { var k = j + ':' + Math.round(E * 2); if (!(k in cache)) cache[k] = melhorDC(C[j].p, E); return cache[k]; };
@@ -823,6 +856,7 @@
       '<ul><li><b>' + hm(rota.minutos + tempoPar) + '</b> no total</li><li>' + km(D_) + '</li><li>' + (paragens.length ? paragens.length + (paragens.length === 1 ? ' paragem, ' : ' paragens, ') + hm(tempoCarga) + ' a carregar' : 'sem paragens') + '</li></ul></div>';
     if (falha) h += '<p class="ep-msg" style="display:block">' + esc(falha) + '</p>';
     if (aviso) h += '<p class="ep-msg ep-av" style="display:block">' + esc(aviso) + '</p>';
+    if (CTX && CTX.cmpCrit && !CTX.manual && paragens === CTX.paragens) h += '<p class="ep-msg ep-info" style="display:block">' + esc(CTX.cmpCrit) + '</p>';
     var cr = $('ep-crit').value, op = $('ep-op').value, cal = [];
     cal.push('Paragens escolhidas para ' + (cr === 'rapido' ? 'perder menos tempo a carregar' : 'gastar menos') + (op ? ', em postos ' + esc(nice(op)) : '') + '. Chegas a cada paragem com pelo menos 20% e carregas até 80%.');
     var bat = function (de, ate) {
@@ -843,6 +877,7 @@
       }).join('') +
       '<li class="ep-pt ep-fimv"><span class="ep-n">B</span><span><span class="ep-km">' + km(D_ - kmAnt) + ' depois' + (paragens.length ? ' da última paragem' : ' da partida') + '</span><b>' + esc(B.nome) + '</b><small>Chegas com cerca de ' + fimPct + '% de bateria</small></span><span></span></li></ol>';
     if (falta) h += '<p class="ep-note">* Falta somar a energia do teu cartão nestes postos: escreve o preço por kWh do teu cartão.</p>';
+    if (paragens.length) cal.push('Entre postos com preço parecido, o planeador prefere as tomadas que estavam livres na última leitura: conta uma tomada ocupada como se custasse mais ' + eur(OCUP_EUR) + ' (ou demorasse mais ' + OCUP_MIN + ' min, nas paragens mais rápidas). Nunca usa tomadas avariadas ou bloqueadas.');
     if (paragens.length) cal.push('Tempo a carregar: cerca de ' + hm(tempoCarga) + '. O tempo total conta também ' + PARAGEM_MIN + ' minutos por paragem, para sair da estrada, estacionar e ligar o carro, e a ida e volta até ao posto.');
     if (paragens.length) cal.push('Estado das tomadas na última leitura da MOBI.E (' + esc(new Date(D.nap).toLocaleString('pt-PT', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })) + '). A disponibilidade pode mudar até chegares.');
     var aoMin = paragens.filter(function (s) { return s.r && !s.r.tudo && s.r.t && s.r.t[1] > 0; });
