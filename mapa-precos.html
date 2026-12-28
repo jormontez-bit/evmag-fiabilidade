@@ -91,6 +91,7 @@ html.emb .hero{height:min(calc(var(--vhx) * 80),820px)}
   <div class="kwh"><input id="e" type="range" min="5" max="80" step="1" value="30" aria-label="Energia a carregar em kWh"><b class="num" id="ev">30 kWh</b></div>
   <div class="f">
    <label class="w">O teu cartão de carregamento<select id="cem"></select><small id="cemn" style="color:#9fb0c8;font-size:11px;line-height:1.35"></small></label>
+   <label class="w" id="cnomel" style="display:none">Nome do teu cartão (opcional)<input id="cnome" type="text" maxlength="40" autocomplete="off" placeholder="Ex.: Galp Electric, cartão da empresa"></label>
    <label>Carro em AC (kW)<input id="ac" type="number" min="2" max="22" step="0.1" value="11"></label>
    <label>Carro em DC (kW)<input id="dc" type="number" min="20" max="400" step="5" value="150"></label>
    <label>Preço, com IVA (€/kWh)<input id="ceme" type="text" inputmode="decimal" value="0,3528" autocomplete="off"></label>
@@ -395,9 +396,10 @@ function zoomAt(ox,oy,f){const w=cv.clientWidth,h=cv.clientHeight;const lx=view.
 const mid=()=>[cv.clientWidth/2+(innerWidth>900?cv.clientWidth*0.15:0),cv.clientHeight/2];
 $('#zi').onclick=()=>zoomAt(...mid(),1.6);$('#zo').onclick=()=>zoomAt(...mid(),1/1.6);
 $('#tipo').onclick=e=>{const b=e.target.closest('button');if(!b)return;tipo=b.dataset.t;document.querySelectorAll('#tipo button').forEach(x=>x.setAttribute('aria-pressed',x===b));upd()};
-let ot;function upd(){$('#ev').textContent=$('#e').value+' kWh';req();detail();clearTimeout(ot);ot=setTimeout(ops,120);try{localStorage.setItem('evmag-precos-iva',JSON.stringify({e:$('#e').value,ac:$('#ac').value,dc:$('#dc').value,ceme:$('#ceme').value,cem:cemSel().n,tipo}))}catch(_){}}
-['#e','#ac','#dc','#ceme'].forEach(s=>$(s).addEventListener('input',()=>{if(s==='#ceme'){$('#cem').value=String(CEMES.length-1);$('#cemn').textContent=CEMES[CEMES.length-1].f}upd();tripUI()}));
-function aplicarCem(){const c=cemSel();if(c.k!=null)$('#ceme').value=f4(c.k*1.23);$('#cemn').textContent=c.f}
+let ot;function upd(){$('#ev').textContent=$('#e').value+' kWh';req();detail();clearTimeout(ot);ot=setTimeout(ops,120);try{localStorage.setItem('evmag-precos-iva',JSON.stringify({e:$('#e').value,ac:$('#ac').value,dc:$('#dc').value,ceme:$('#ceme').value,cem:cemSel().n,cnome:$('#cnome').value,tipo}))}catch(_){}}
+['#e','#ac','#dc','#ceme'].forEach(s=>$(s).addEventListener('input',()=>{if(s==='#ceme'&&cemSel().k!=null){$('#cem').value=String(CEMES.length-1);aplicarCem()}upd();tripUI()}));
+function aplicarCem(){const c=cemSel(),outro=c.k==null,nm=$('#cnome').value.trim();if(!outro)$('#ceme').value=f4(c.k*1.23);$('#cnomel').style.display=outro?'':'none';$('#cemn').textContent=outro&&nm?'O teu cartão: '+nm+'. Escreve o preço por kWh, com IVA, como aparece na app ou no tarifário. Somamos a ativação da Mobi.E (0,1088 €).':c.f}
+$('#cnome').addEventListener('input',()=>{aplicarCem();upd()});
 $('#cem').addEventListener('change',()=>{aplicarCem();if(cemSel().k==null){$('#ceme').value='';$('#ceme').focus()}upd();tripUI()});
 $('#q').addEventListener('change',()=>{const i=D.mun.indexOf($('#q').value);if(i<0)return;const ps=D.p.filter(p=>p[3]===i);if(!ps.length)return;
  let a=90,b=-90,c=180,d=-180;for(const p of ps){a=Math.min(a,p[0]);b=Math.max(b,p[0]);c=Math.min(c,p[1]);d=Math.max(d,p[1])}
@@ -416,7 +418,7 @@ const ro=new ResizeObserver(size);ro.observe(box);
 const tro=new MutationObserver(()=>hist(params()));tro.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 
 $('#cem').innerHTML=CEMES.map((c,i)=>`<option value="${i}">${esc(c.n)}</option>`).join('');$('#cem').value=String(Math.max(0,CEMES.findIndex(c=>c.n==='Repsol')));
-try{let s=JSON.parse(localStorage.getItem('evmag-precos-iva')||'null');if(!s){s=JSON.parse(localStorage.getItem('evmag-precos')||'null');if(s&&s.ceme){const v=parseFloat(String(s.ceme).replace(',','.'));if(isFinite(v))s.ceme=(Math.round(v*1.23*10000)/10000).toString().replace('.',',')}}if(s){$('#e').value=s.e;$('#ac').value=s.ac;$('#dc').value=s.dc;$('#ceme').value=s.ceme;{const ci=CEMES.findIndex(c=>c.n===s.cem);$('#cem').value=String(ci>=0?ci:(s.ceme==='0,3528'?CEMES.findIndex(c=>c.n==='Repsol'):CEMES.length-1))}tipo=s.tipo||'all';document.querySelectorAll('#tipo button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.t===tipo));$('#ev').textContent=$('#e').value+' kWh'}}catch(_){}
+try{let s=JSON.parse(localStorage.getItem('evmag-precos-iva')||'null');if(!s){s=JSON.parse(localStorage.getItem('evmag-precos')||'null');if(s&&s.ceme){const v=parseFloat(String(s.ceme).replace(',','.'));if(isFinite(v))s.ceme=(Math.round(v*1.23*10000)/10000).toString().replace('.',',')}}if(s){$('#e').value=s.e;$('#ac').value=s.ac;$('#dc').value=s.dc;$('#ceme').value=s.ceme;{const ci=CEMES.findIndex(c=>c.n===s.cem);$('#cem').value=String(ci>=0?ci:(s.ceme==='0,3528'?CEMES.findIndex(c=>c.n==='Repsol'):CEMES.length-1))}if(s.cnome)$('#cnome').value=s.cnome;tipo=s.tipo||'all';document.querySelectorAll('#tipo button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.t===tipo));$('#ev').textContent=$('#e').value+' kWh'}}catch(_){}
 aplicarCem();
 
 (async()=>{
