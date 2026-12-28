@@ -229,6 +229,8 @@ function params(){return{E:+$('#e').value||30,ac:+$('#ac').value||11,dc:+$('#dc'
 const TAR_MT=0.0812; // tarifas de acesso às redes 2026, média tensão fora de vazio (valor publicado pela EVIO), para quem as cobra à parte
 // tarifários verificados a 20/12/2026 nas páginas oficiais de cada comercializador; k e s SEM IVA
 const CEMES=[
+ {n:'Galp Electric (fora de vazio, das 8h às 22h)',k:0.2895,s:0.1088,f:'Galp Electric, tabela em vigor desde 1/10/2026: 0,3561 €/kWh com IVA fora de vazio, já com as tarifas de acesso às redes, mais a tarifa da Mobi.E.'},
+ {n:'Galp Electric (vazio, das 22h às 8h)',k:0.2149,s:0.1088,f:'Galp Electric, tabela em vigor desde 1/10/2026: 0,2643 €/kWh com IVA em vazio (ciclo diário, das 22h às 8h), mais a tarifa da Mobi.E.'},
  {n:'Goldenergy (não cliente de eletricidade)',k:0.2778,s:0.1088,f:'Goldenergy, Energia Base: 0,3417 €/kWh com IVA, já com as tarifas de acesso às redes, mais a ativação da Mobi.E.'},
  {n:'Goldenergy (cliente de eletricidade)',k:0.2222,s:0.1088,f:'Goldenergy, Energia Base para clientes de eletricidade: 0,2733 €/kWh com IVA, mais a ativação da Mobi.E.'},
  {n:'EDP Charge (não cliente de energia EDP)',k:0.2678,s:0.1088,f:'EDP Charge: 0,3294 €/kWh com IVA, já com as tarifas de acesso às redes, mais a tarifa da Mobi.E.'},
@@ -239,6 +241,7 @@ const CEMES=[
  {n:'miio (sem subscrição)',k:0.27+TAR_MT,s:0.1088,f:'miio: 0,27 €/kWh sem IVA, mais as tarifas de acesso às redes (contamos 0,0812 €/kWh) e a ativação da Mobi.E.'},
  {n:'miio one (com subscrição)',k:0.20+TAR_MT,s:0.1088,opDesc:{re:/power\s*dot/i,x:0.55,ate:'2026-12-31'},f:'miio one: 0,20 €/kWh sem IVA, mais as tarifas de acesso às redes e a ativação da Mobi.E. Nos postos Powerdot, o preço do posto tem 45% de desconto até 31/12/2026. A subscrição (4,99 €/mês) não entra na conta.'},
  {n:'MyEnable (Enable Mobility)',ate:'2026-12-31',k:0.12+TAR_MT,s:0.1088,f:'MyEnable: 0,12 €/kWh sem IVA até 31/12/2026, mais as tarifas de acesso às redes (contamos 0,0812 €/kWh) e a tarifa da Mobi.E.'},
+ {n:'Prio Electric (fora de vazio)',k:0.1399+TAR_MT,s:0.1088,f:'Prio Electric, tarifário de junho de 2026: 0,1399 €/kWh sem IVA fora de vazio, mais as tarifas de acesso às redes (contamos 0,0812 €/kWh) e a tarifa da Mobi.E.'},
  {n:'Repsol',k:0.2868,s:0.1088,f:'Repsol, pessoas singulares: 0,3528 €/kWh com IVA, energia e redes incluídas, mais 0,1088 € de ativação (sem IVA).'},
  {n:'Repsol (empresas)',k:0.262,s:0.1088,f:'Repsol, tarifário para empresas: 0,3223 €/kWh com IVA, energia e redes incluídas, mais 0,1088 € de ativação (sem IVA).'},
  {n:'Via Verde Electric',k:0.148+TAR_MT,s:0.1088,f:'Via Verde Electric: 0,148 €/kWh sem IVA, mais as tarifas de acesso às redes (contamos 0,0812 €/kWh) e a tarifa da Mobi.E. A mensalidade não entra na conta.'},

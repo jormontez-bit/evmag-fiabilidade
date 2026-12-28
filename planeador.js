@@ -180,6 +180,8 @@
   // s: ativação por carregamento; a tarifa EGME de 2026 é 0,1088 €.
   var TAR_MT = 0.0812;
   var CEMES = [
+    { n: 'Galp Electric (fora de vazio, das 8h às 22h)', k: 0.2895, s: 0.1088, f: 'Galp Electric, tabela em vigor desde 1/10/2026: 0,2895 €/kWh sem IVA fora de vazio, já com as tarifas de acesso às redes, mais 0,1088 € por carregamento (tarifa da Mobi.E).' },
+    { n: 'Galp Electric (vazio, das 22h às 8h)', k: 0.2149, s: 0.1088, f: 'Galp Electric, tabela em vigor desde 1/10/2026: 0,2149 €/kWh sem IVA em vazio (ciclo diário, das 22h às 8h), já com as tarifas de acesso às redes, mais 0,1088 € por carregamento.' },
     { n: 'Goldenergy (não cliente de eletricidade)', k: 0.2778, s: 0.1088, f: 'Goldenergy, tarifário Energia Base para quem não é cliente de eletricidade: 0,2778 €/kWh sem IVA, já com as tarifas de acesso às redes. Soma-se a ativação da Mobi.E, 0,1088 € por carregamento.' },
     { n: 'Goldenergy (cliente de eletricidade)', k: 0.2222, s: 0.1088, f: 'Goldenergy, tarifário Energia Base para clientes de eletricidade: 0,2222 €/kWh sem IVA, já com as tarifas de acesso às redes. Soma-se a ativação da Mobi.E, 0,1088 € por carregamento.' },
     { n: 'EDP Charge (não cliente de energia EDP)', k: 0.2678, s: 0.1088, f: 'EDP Charge: preço de referência da energia de 0,2678 €/kWh sem IVA, já com as tarifas de acesso às redes. Somam-se a tarifa do posto, a tarifa da Mobi.E e os impostos.' },
@@ -190,6 +192,7 @@
     { n: 'miio (sem subscrição)', k: 0.27 + TAR_MT, s: 0.1088, f: 'miio sem subscrição: 0,27 €/kWh sem IVA. A miio indica que ao preço se somam as tarifas de acesso às redes (o planeador usa as de média tensão fora de vazio, 0,0812 €/kWh) e as restantes taxas, como a ativação da Mobi.E (0,1088 €).' },
     { n: 'miio one (com subscrição)', k: 0.20 + TAR_MT, s: 0.1088, opDesc: { re: /power\s*dot/i, x: 0.55, ate: '2026-12-31' }, f: 'miio one: a energia fica 0,07 €/kWh mais barata, 0,20 €/kWh sem IVA, e somam-se as tarifas de acesso às redes (o planeador usa 0,0812 €/kWh) e a ativação da Mobi.E (0,1088 €). Nos postos Powerdot, o preço do posto tem 45% de desconto até 31/12/2026. A subscrição (4,99 €/mês ou 49,99 €/ano) não entra na conta.' },
     { n: 'MyEnable (Enable Mobility)', ate: '2026-12-31', k: 0.12 + TAR_MT, s: 0.1088, f: 'MyEnable: 0,12 €/kWh sem IVA no continente, até 31/12/2026. Somam-se as tarifas de acesso às redes (o planeador usa as de média tensão fora de vazio, 0,0812 €/kWh) e a tarifa da Mobi.E, 0,1088 € por carregamento.' },
+    { n: 'Prio Electric (fora de vazio)', k: 0.1399 + TAR_MT, s: 0.1088, f: 'Prio Electric, tarifário de junho de 2026: serviço CEME de 0,1399 €/kWh sem IVA fora de vazio. Somam-se as tarifas de acesso às redes (o planeador usa 0,0812 €/kWh) e a tarifa da Mobi.E.' },
     { n: 'Repsol', k: 0.2868, s: 0.1088, f: 'Repsol, pessoas singulares, em vigor desde 1/1/2026: 0,2868 €/kWh sem IVA, energia e redes incluídas, e 0,1088 € de ativação por carregamento.' },
     { n: 'Repsol (empresas)', k: 0.262, s: 0.1088, f: 'Repsol, tarifário para empresas: 0,262 €/kWh sem IVA, energia e redes incluídas, e 0,1088 € de ativação por carregamento.' },
     { n: 'Via Verde Electric', k: 0.148 + TAR_MT, s: 0.1088, f: 'Via Verde Electric: 0,148 €/kWh sem IVA. Somam-se as tarifas de acesso às redes (o planeador usa as de média tensão fora de vazio, 0,0812 €/kWh) e a tarifa da Mobi.E, 0,1088 € por carregamento. A mensalidade da Via Verde não entra na conta.' },
@@ -206,6 +209,7 @@
     $('ep-cemv').innerHTML = tudoInc() ? 'Nos postos rápidos de 50 kW ou mais pagas ' + f4(tudoInc()).slice(0, 4) + ' €/kWh, tudo incluído. Os preços em baixo, com IVA, são os dos postos lentos, a que se soma o preço do posto.' : ce ? 'Preços com IVA. A cada carga soma-se o preço do posto.' : 'Escreve os preços do teu cartão, com IVA, como aparecem na app ou no tarifário.';
   }
   $('ep-cem').innerHTML = CEMES.map(function (c, i) { return '<option value="' + i + '">' + esc(c.n) + '</option>'; }).join('');
+  $('ep-cem').value = String(Math.max(0, CEMES.findIndex(function (c) { return /^Goldenergy \(não/.test(c.n); }))); // tarifário de exemplo
   function aplicarCeme() {
     var c = CEMES[+$('ep-cem').value];
     if (c.k != null) { $('ep-ceme').value = f4(c.k * (1 + IVA_CONT)); $('ep-cems').value = f4(c.s * (1 + IVA_CONT)); }
