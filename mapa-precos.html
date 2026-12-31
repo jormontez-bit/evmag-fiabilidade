@@ -393,21 +393,24 @@ function tripUI(){
  req();
 }
 function msg(t){const m=$('#msg');m.textContent=t;m.style.display=t?'block':'none';clearTimeout(msg.t);if(t)msg.t=setTimeout(()=>m.style.display='none',7000)}
-function perto(lat,lng){ME=[lat,lng];view.x=lng;view.y=lat;view.s=cv.clientHeight/0.28;if(innerWidth>900)view.x-=cv.clientWidth*0.15/(K()*view.s);req()}
+// leva o mapa até onde estás com um zoom animado; pára se mexeres no mapa entretanto
+function perto(lat,lng){ME=[lat,lng];const s1=cv.clientHeight/0.28;let x1=lng;if(innerWidth>900)x1-=cv.clientWidth*0.15/(K()*s1);
+ const a={...view},t0=performance.now(),dur=matchMedia('(prefers-reduced-motion: reduce)').matches?0:1600;mexeu=false;
+ (function f(t){if(mexeu){req();return}const k=dur?Math.min(1,(t-t0)/dur):1,e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+  view.s=a.s*Math.pow(s1/a.s,e);view.x=a.x+(x1-a.x)*e;view.y=a.y+(lat-a.y)*e;req();if(k<1)requestAnimationFrame(f)})(t0)}
 // Portugal continental, Madeira e Açores, para não centrar o mapa em quem está fora do país
 const emPT=(la,ln)=>(la>36.8&&la<42.3&&ln>-9.7&&ln<-6.1)||(la>32.3&&la<33.3&&ln>-17.4&&ln<-16.1)||(la>36.8&&la<40&&ln>-31.4&&ln<-24.9);
-let GEO=null,mexeu=false;
+let mexeu=false;
 function onde(pedido){
  if(!navigator.geolocation){if(pedido)msg('Este browser não dá a localização. Escreve o teu concelho no painel.');return}
  if(pedido)msg('A procurar onde estás…');
  try{navigator.geolocation.getCurrentPosition(p=>{msg('');const la=p.coords.latitude,ln=p.coords.longitude;
-  if(!pedido){if(!emPT(la,ln)||mexeu)return;if(!D){GEO=[la,ln];return}}
+  if(!pedido&&(!emPT(la,ln)||mexeu))return;
   perto(la,ln)},
   ()=>{if(pedido)msg('Não foi possível saber onde estás: a localização está desligada ou não foi autorizada. Escreve o teu concelho no painel.')},
   {enableHighAccuracy:false,timeout:8000,maximumAge:600000})}catch(_){if(pedido)msg('Não foi possível saber onde estás. Escreve o teu concelho no painel.')}
 }
 $('#loc').onclick=()=>onde(true);
-onde(false); // pede a localização logo ao abrir, enquanto os preços carregam
 let vt;function guardaVista(){clearTimeout(vt);vt=setTimeout(()=>{try{localStorage.setItem('evmag-precos-vista',JSON.stringify(view))}catch(_){}},400)}
 [1,2,3].forEach(i=>$('#b'+i).onclick=()=>{const v=KP[i-1];if(!v)return;pick(v.p,true);box.scrollIntoView({behavior:'smooth'})});
 const REG={pt:[-8.0,39.6,5.3],ma:[-16.9,32.72,0.45],az:[-28.0,38.5,4.2]};
@@ -454,8 +457,9 @@ aplicarCem();
  $('#mlist').innerHTML=[...D.mun].filter(Boolean).sort((a,b)=>a.localeCompare(b,'pt')).map(m=>`<option value="${esc(m)}">`).join('');
  size();
  let v0=null;try{v0=JSON.parse(localStorage.getItem('evmag-precos-vista')||'null')}catch(_){}
- if(GEO)perto(...GEO);else if(v0&&v0.s)view=v0;else go('pt');
+ if(v0&&v0.s)view=v0;else go('pt');
  ops();tripUI();
+ setTimeout(()=>onde(false),600); // com os preços já no mapa, pede a localização e faz zoom até lá
 })();
 }
 </script>
