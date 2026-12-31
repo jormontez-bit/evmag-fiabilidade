@@ -394,20 +394,26 @@ function tripUI(){
 }
 function msg(t){const m=$('#msg');m.textContent=t;m.style.display=t?'block':'none';clearTimeout(msg.t);if(t)msg.t=setTimeout(()=>m.style.display='none',7000)}
 function perto(lat,lng){ME=[lat,lng];view.x=lng;view.y=lat;view.s=cv.clientHeight/0.28;if(innerWidth>900)view.x-=cv.clientWidth*0.15/(K()*view.s);req()}
+// Portugal continental, Madeira e Açores, para não centrar o mapa em quem está fora do país
+const emPT=(la,ln)=>(la>36.8&&la<42.3&&ln>-9.7&&ln<-6.1)||(la>32.3&&la<33.3&&ln>-17.4&&ln<-16.1)||(la>36.8&&la<40&&ln>-31.4&&ln<-24.9);
+let GEO=null,mexeu=false;
 function onde(pedido){
  if(!navigator.geolocation){if(pedido)msg('Este browser não dá a localização. Escreve o teu concelho no painel.');return}
  if(pedido)msg('A procurar onde estás…');
- try{navigator.geolocation.getCurrentPosition(p=>{msg('');perto(p.coords.latitude,p.coords.longitude)},
+ try{navigator.geolocation.getCurrentPosition(p=>{msg('');const la=p.coords.latitude,ln=p.coords.longitude;
+  if(!pedido){if(!emPT(la,ln)||mexeu)return;if(!D){GEO=[la,ln];return}}
+  perto(la,ln)},
   ()=>{if(pedido)msg('Não foi possível saber onde estás: a localização está desligada ou não foi autorizada. Escreve o teu concelho no painel.')},
   {enableHighAccuracy:false,timeout:8000,maximumAge:600000})}catch(_){if(pedido)msg('Não foi possível saber onde estás. Escreve o teu concelho no painel.')}
 }
 $('#loc').onclick=()=>onde(true);
+onde(false); // pede a localização logo ao abrir, enquanto os preços carregam
 let vt;function guardaVista(){clearTimeout(vt);vt=setTimeout(()=>{try{localStorage.setItem('evmag-precos-vista',JSON.stringify(view))}catch(_){}},400)}
 [1,2,3].forEach(i=>$('#b'+i).onclick=()=>{const v=KP[i-1];if(!v)return;pick(v.p,true);box.scrollIntoView({behavior:'smooth'})});
 const REG={pt:[-8.0,39.6,5.3],ma:[-16.9,32.72,0.45],az:[-28.0,38.5,4.2]};
 function go(k){const r=REG[k],w=cv.clientWidth,h=cv.clientHeight;view={x:r[0],y:r[1],s:h/r[2]};if(w>900)view.x-=w*0.15/(K()*view.s)}
-document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{go(b.dataset.r);req()});
-function zoomAt(ox,oy,f){const w=cv.clientWidth,h=cv.clientHeight;const lx=view.x+(ox-w/2)/(K()*view.s),ly=view.y-(oy-h/2)/view.s;view.s*=f;view.x=lx-(ox-w/2)/(K()*view.s);view.y=ly+(oy-h/2)/view.s;req()}
+document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{mexeu=true;go(b.dataset.r);req()});
+function zoomAt(ox,oy,f){mexeu=true;const w=cv.clientWidth,h=cv.clientHeight;const lx=view.x+(ox-w/2)/(K()*view.s),ly=view.y-(oy-h/2)/view.s;view.s*=f;view.x=lx-(ox-w/2)/(K()*view.s);view.y=ly+(oy-h/2)/view.s;req()}
 const mid=()=>[cv.clientWidth/2+(innerWidth>900?cv.clientWidth*0.15:0),cv.clientHeight/2];
 $('#zi').onclick=()=>zoomAt(...mid(),1.6);$('#zo').onclick=()=>zoomAt(...mid(),1/1.6);
 $('#tipo').onclick=e=>{const b=e.target.closest('button');if(!b)return;tipo=b.dataset.t;document.querySelectorAll('#tipo button').forEach(x=>x.setAttribute('aria-pressed',x===b));upd()};
@@ -421,7 +427,7 @@ $('#q').addEventListener('change',()=>{const i=D.mun.indexOf($('#q').value);if(i
  view.x=(c+d)/2;view.y=(a+b)/2;view.s=Math.min(cv.clientHeight/Math.max(b-a,0.02),cv.clientWidth/Math.max((d-c)*K(),0.02))*0.7;req()});
 
 const pts=new Map();let drag=null,moved=0,pinch=null;
-cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.offsetX,e.offsetY]);moved=0;if(pts.size===2){const[a,b]=[...pts.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),s:view.s}}else drag=[e.offsetX,e.offsetY]});
+cv.addEventListener('pointerdown',e=>{mexeu=true;cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.offsetX,e.offsetY]);moved=0;if(pts.size===2){const[a,b]=[...pts.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),s:view.s}}else drag=[e.offsetX,e.offsetY]});
 cv.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId)){tipAt(e);return}pts.set(e.pointerId,[e.offsetX,e.offsetY]);
  if(pinch&&pts.size===2){const[a,b]=[...pts.values()];view.s=pinch.s*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d;moved=99;req();return}
  if(!drag)return;const dx=e.offsetX-drag[0],dy=e.offsetY-drag[1];moved+=Math.abs(dx)+Math.abs(dy);view.x-=dx/(K()*view.s);view.y+=dy/view.s;drag=[e.offsetX,e.offsetY];$('#tip').style.display='none';req()});
@@ -448,8 +454,8 @@ aplicarCem();
  $('#mlist').innerHTML=[...D.mun].filter(Boolean).sort((a,b)=>a.localeCompare(b,'pt')).map(m=>`<option value="${esc(m)}">`).join('');
  size();
  let v0=null;try{v0=JSON.parse(localStorage.getItem('evmag-precos-vista')||'null')}catch(_){}
- if(v0&&v0.s)view=v0;else go('pt');
- ops();tripUI();onde(false);
+ if(GEO)perto(...GEO);else if(v0&&v0.s)view=v0;else go('pt');
+ ops();tripUI();
 })();
 }
 </script>
