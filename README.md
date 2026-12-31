@@ -33,6 +33,11 @@ Recolhe de 30 em 30 minutos o estado de todas as tomadas públicas de carregamen
 
 - No primeiro dia de cada mês, o mês anterior é agregado em `meses/AAAA-MM.json` no ramo `dados` (operadores, concelhos, Tipo 2, CCS2, postos parados mais tempo) e nunca mais é recalculado. Não é publicado; serve para artigos pontuais.
 
+## Uso por operador
+
+- `uso/AAAA-MM.json` no ramo `dados`, desde 31/12/2026: por operador e tipo de ficha, somas de tomadas, tomadas a carregar, sem informação e avariadas, separadas por hora de Lisboa. A parte de tomadas a carregar é a soma de "a carregar" a dividir pela soma de "tomadas" menos "sem informação". Para a média do dia, calcular primeiro cada hora e só depois a média das 24, porque o portal faz pausas de madrugada.
+- Não é um número de carregamentos nem de energia: mede a ocupação no momento de cada leitura. Cobre também os operadores não ligados à plataforma da MOBI.E. Não é publicado no GitHub Pages.
+
 ## Manutenção
 
 - Correr à mão: separador Actions, "Recolha Mobi.Data", "Run workflow".

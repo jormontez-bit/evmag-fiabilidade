@@ -252,6 +252,27 @@ if (!leituraRepetida) {
   escrever(fIds(mes), dic);
   escrever(fDia, dia);
   escrever(path.join(DIR_ESTADO, 'serie.json'), serie);
+  // uso por operador e ficha (uso/AAAA-MM.json), para comparar operadores ligados e não ligados à plataforma.
+  // Somas por hora de Lisboa, porque o portal faz pausas de madrugada. Uma falha aqui nunca trava a recolha.
+  try { acumularUso(); } catch (e) { console.log(JSON.stringify({ uso: 'falhou', erro: String(e && e.message || e) })); }
+}
+function acumularUso() {
+  const f = path.join(DIR_ESTADO, 'uso', mes + '.json');
+  const existe = fs.existsSync(f);
+  const u = existe ? JSON.parse(fs.readFileSync(f, 'utf8')) : {
+    mes, desde: geradoEm, ate: null, leituras: 0,
+    campos: 'ops[operador][ficha][hora de Lisboa, 0 a 23] = [tomadas, a carregar, sem informação, avariadas], somas de todas as leituras dessa hora; h[hora] = número de leituras',
+    h: new Array(24).fill(0), ops: {},
+  };
+  const hora = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Lisbon', hour: '2-digit', hourCycle: 'h23' }).format(new Date(geradoEm)));
+  u.ate = geradoEm; u.leituras++; u.h[hora]++;
+  for (const x of tomadas) {
+    const o = u.ops[x.o] || (u.ops[x.o] = {});
+    const t = o[x.tipo] || (o[x.tipo] = new Array(24).fill(null));
+    const v = t[hora] || (t[hora] = [0, 0, 0, 0]);
+    v[0]++; if (x.cod === 'C') v[1]++; if (!conhecida(x.cod)) v[2]++; if (avariada(x.cod)) v[3]++;
+  }
+  escrever(f, u);
 }
 estado.ultimaGeracao = geradoEm;
 escrever(fEstado, estado);
