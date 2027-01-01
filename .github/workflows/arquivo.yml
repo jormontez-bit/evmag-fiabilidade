@@ -52,9 +52,10 @@ jobs:
           done
           if [ "$mudou" = 1 ]; then
             cd estado
+            rm -rf .git && git init -q -b dados   # a identidade define-se depois: o rm apaga a configuração
             git config user.name "evmag-recolha"
             git config user.email "evmag-recolha@users.noreply.github.com"
-            rm -rf .git && git init -q -b dados && git add -A
+            git add -A
             git commit -q -m "Arquivo mensal: originais de meses fechados retirados"
             git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" dados
           fi
