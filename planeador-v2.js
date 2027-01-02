@@ -252,7 +252,7 @@
   // Tarifários revistos a 1/1/2027 (Galp, Goldenergy, Iberdrola, EV Power e Prio sem tabela nova de 2027) nas páginas oficiais de cada comercializador. k e s: SEM IVA.
   // k inclui sempre as tarifas de acesso às redes (TAR). Quem as publica à parte (MyEnable, Via Verde, EVIO, miio)
   // fica com a TAR de 2027 para postos em média tensão fora de vazio somada: 0,0576 €/kWh (Diretiva ERSE n.º 7/2026, art. 23.º).
-  // s: ativação por carregamento; a tarifa EGME de 2027 é 0,0520 € (Diretiva ERSE n.º 6/2026).
+  // s: ativação por carregamento; a tarifa EGME de 2027 é 0,0520 € (Diretiva ERSE n.º 8/2026).
   var TAR_MT = 0.0576;
   var CEMES = [
     { n: 'Escolhe o teu cartão', k: null, s: null, nenhum: true, f: 'Escolhe na lista o cartão ou a app com que pagas os carregamentos. Se não estiver na lista, escolhe "Outro" e escreve os preços.' },
